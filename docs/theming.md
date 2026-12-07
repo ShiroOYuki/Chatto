@@ -52,6 +52,7 @@
 | `roles`     | 依身分覆蓋：鍵為 viewer（一般觀眾：沒有 broadcaster、moderator、vip、subscriber、founder 身分）／broadcaster／moderator／vip／subscriber／first-message，值為 `nameColor`、`nameBackground`、`surfaceBackground`、`borderColor`、`frame`（`BoxImage`，套在訊息看得見的底色上），皆可省略                                      |
 | `animation` | `enter`（none／fade／slide-up／slide-left／slide-right／pop／bounce／shake／zoom）、`duration`（ms）、`exit`（none／fade／slide-up／slide-left／slide-right／pop／zoom，事件 Overlay 的卡片離場時使用）                                                                                                                       |
 | `attention` | 沉寂後新留言（`data-highlight~="after-silence"`，只在桌面 Overlay）：`effect`（none／glow／pulse／shake）、`color`、`repeat`（次數）、`label`（右上角標籤，空字串＝不顯示）、`labels`（選填，各語言的標籤文字，例如 `{ "zh-TW": "新留言", "en": "New" }`；依聊天室語言以 `:lang()` 切換，沒有的語言用 `label`）、`labelColor` |
+| `pinned`    | 釘選訊息（#52，選填，沒有時用預設：上方、1.25 倍、無外框）：`position`（top／bottom，聊天室上方或下方）、`scale`（相對聊天室的大小）、`box`（外框）。裡面的訊息沿用一般訊息的樣式                                                                                                                                             |
 | `options`   | 顯示規則：`messageLifetime`（秒，0 為永久）、`maxMessages`。`hiddenUsers`、`hiddenPrefixes` 只為了讀舊資料而保留：過濾已改成全域的「聊天過濾」（#51），主題裡的值不再使用，投稿到分享平台時清空                                                                                                                               |
 | `customCss` | 自訂 CSS                                                                                                                                                                                                                                                                                                                      |
 
@@ -147,6 +148,8 @@
 ```
 .chatto-root[lang][data-base][data-arrangement][data-direction][data-theme-id]
   <style>（產生的 CSS ＋ customCss）
+  .chatto-pinned[data-position="top"]（釘選訊息，#52；只在有釘選時出現，位置 top 時在 .chatto-list 前面）
+    .chatto-message（同下方的訊息結構）
   .chatto-list
     .chatto-message[data-platform][data-roles][data-user][data-action][data-highlight][data-event]
       .chatto-avatar
@@ -164,6 +167,7 @@
     .chatto-notice[data-kind][data-platform][data-event]
       .chatto-notice-system
       .chatto-body
+  .chatto-pinned[data-position="bottom"]（位置 bottom 時在 .chatto-list 後面）
 ```
 
 改名或移除以上任一項都屬於破壞性變更，需要遞增 `THEME_SCHEMA_VERSION`。頭像、時間、徽章只有在對應的 `show` 開啟時才會輸出（Blank 也一樣）。

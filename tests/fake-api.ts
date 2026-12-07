@@ -43,6 +43,7 @@ export function sampleState(patch: Partial<AppState> = {}): AppState {
     chatPaused: false,
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
     chatFilter: defaultChatFilter(),
+    pin: { message: null, seconds: 0 },
     ...patch,
   };
 }
@@ -147,6 +148,9 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
     clearChatOnScreen: resolved(),
     setShortcut: vi.fn(async () => ({ ok: true as const })),
     setChatFilter: resolved(),
+    pinMessage: resolved(),
+    unpinMessage: resolved(),
+    setPinSeconds: resolved(),
     share: vi.fn(async () => ({ ok: false, error: 'unknown' })),
     captureThumbnail: vi.fn(async () => null),
     exportDiagnostics: vi.fn(async () => true),

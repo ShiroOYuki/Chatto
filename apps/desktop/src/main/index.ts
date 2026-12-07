@@ -26,6 +26,7 @@ import { OpenedThemeFiles, themeFilesFromArgv } from './opened-files';
 import { GlobalShortcuts } from './shortcuts';
 import { isShortcutAction } from '../shared/shortcuts';
 import { ControlLog } from '../shared/controlLog';
+import { isPinnableMessage, normalizePinSeconds } from './pinboard';
 import type { ChatFilterSettings } from '../shared/chatFilter';
 import { SoundPlayer } from './sound-player';
 import { WindowRelease } from './window-release';
@@ -371,6 +372,12 @@ function registerIpc(controller: AppController, settings: SettingsStore): void {
     if (!filter || typeof filter !== 'object') throw new Error('Invalid chat filter');
     controller.setChatFilter(filter as Partial<ChatFilterSettings>);
   });
+  ipcMain.handle(IPC.pinMessage, (_e, message: unknown) => {
+    if (!isPinnableMessage(message)) throw new Error('Invalid message');
+    controller.pinMessage(message);
+  });
+  ipcMain.handle(IPC.unpinMessage, () => controller.unpinMessage());
+  ipcMain.handle(IPC.setPinSeconds, (_e, seconds: unknown) => controller.setPinSeconds(normalizePinSeconds(seconds)));
   ipcMain.handle(IPC.share, (_e, method: unknown, ...args: unknown[]) => {
     if (!isShareMethod(method) || !controller.share) throw new Error('Unknown share call');
     const call = controller.share[method] as (...params: unknown[]) => unknown;
@@ -533,6 +540,7 @@ async function bootstrap(): Promise<void> {
     appVersion: app.getVersion(),
     locale: () => controller.chatLocale(),
     route: (target, event) => controller.route(target, event),
+    pinned: () => controller.pins.message,
     soundsDir: controller.soundsDir,
     assets: controller.assets,
   });

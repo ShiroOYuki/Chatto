@@ -33,6 +33,7 @@ export default defineMessages({
       toggleClickThrough: '切換 Overlay 可移動／滑鼠穿透',
       togglePause: '暫停／恢復新訊息',
       clearChat: '清空畫面上的聊天',
+      unpin: '取消釘選訊息',
     },
     shortcutActionHints: {
       toggleOverlay: '',
@@ -40,6 +41,7 @@ export default defineMessages({
       toggleClickThrough: '開著的 Overlay 一起切換',
       togglePause: '桌面 Overlay、OBS 與事件 Overlay 先不顯示新訊息，恢復時一次補上',
       clearChat: '清掉 Overlay 和 OBS 目前的聊天，控制台的紀錄不受影響',
+      unpin: '把釘選在直播畫面上的訊息拿掉',
     },
     shortcutNone: '未設定',
     shortcutListening: '按下按鍵…',
@@ -137,6 +139,7 @@ export default defineMessages({
       toggleClickThrough: 'Switch the overlay between movable and click-through',
       togglePause: 'Pause or resume new messages',
       clearChat: 'Clear the chat on screen',
+      unpin: 'Unpin the message',
     },
     shortcutActionHints: {
       toggleOverlay: '',
@@ -144,6 +147,7 @@ export default defineMessages({
       toggleClickThrough: 'Open overlays switch together',
       togglePause: 'The desktop overlay, OBS and the alert overlay hold new messages and catch up when you resume',
       clearChat: 'Clears the chat on the overlay and in OBS; the log in Chatto stays',
+      unpin: 'Takes the pinned message off the stream',
     },
     shortcutNone: 'Not set',
     shortcutListening: 'Press keys…',
@@ -244,6 +248,7 @@ export default defineMessages({
       toggleClickThrough: 'オーバーレイの移動可能／クリック透過を切り替え',
       togglePause: '新着メッセージの一時停止／再開',
       clearChat: '画面上のチャットをクリア',
+      unpin: 'メッセージの固定を解除',
     },
     shortcutActionHints: {
       toggleOverlay: '',
@@ -252,6 +257,7 @@ export default defineMessages({
       togglePause:
         'デスクトップオーバーレイ、OBS、アラートオーバーレイに新しいメッセージをしばらく出さず、再開時にまとめて表示します',
       clearChat: 'オーバーレイと OBS のチャットを消します。Chatto の履歴はそのまま残ります',
+      unpin: '固定メッセージを画面から外す',
     },
     shortcutNone: '未設定',
     shortcutListening: 'キーを押してください…',

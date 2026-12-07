@@ -22,6 +22,13 @@ export default defineMessages({
     perMinute: '則／分鐘',
     topChatters: '最活躍',
     noData: '還沒有資料',
+    pin: {
+      title: '釘選在直播畫面',
+      duration: '顯示時間',
+      forever: '直到取消',
+      seconds: (n: number) => (n >= 60 ? `${n / 60} 分鐘` : `${n} 秒`),
+      unpin: '取消釘選',
+    },
     filter: {
       open: '過濾',
       openWithCount: (count: number) => `過濾（${count} 條規則）`,
@@ -65,6 +72,13 @@ export default defineMessages({
     perMinute: 'msgs / min',
     topChatters: 'Most active',
     noData: 'No data yet',
+    pin: {
+      title: 'Pinned on stream',
+      duration: 'Show for',
+      forever: 'Until unpinned',
+      seconds: (n: number) => (n >= 60 ? `${n / 60} min` : `${n} s`),
+      unpin: 'Unpin',
+    },
     filter: {
       open: 'Filter',
       openWithCount: (count: number) => `Filter (${count} ${count === 1 ? 'rule' : 'rules'})`,
@@ -110,6 +124,13 @@ export default defineMessages({
     perMinute: '件／分',
     topChatters: 'よく発言する人',
     noData: 'まだデータがありません',
+    pin: {
+      title: '配信画面に固定中',
+      duration: '表示時間',
+      forever: '解除するまで',
+      seconds: (n: number) => (n >= 60 ? `${n / 60} 分` : `${n} 秒`),
+      unpin: '固定を解除',
+    },
     filter: {
       open: 'フィルター',
       openWithCount: (count: number) => `フィルター（${count}件のルール）`,

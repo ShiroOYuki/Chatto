@@ -41,6 +41,7 @@ import {
   type ShortcutResult,
 } from '../shared/shortcuts';
 import { OutputFeed } from './output-feed';
+import { Pinboard } from './pinboard';
 import {
   chatFilterMatcher,
   normalizeChatFilter,
@@ -84,6 +85,11 @@ export class AppController {
   readonly hub = new ChatHub();
   /** What the overlays and OBS get: the hub, unless paused or cleared (#53). */
   readonly output = new OutputFeed(this.hub);
+  /** The message pinned to the stream (#52); moderation in the hub takes it down. */
+  readonly pins = new Pinboard((message) => {
+    this.server?.broadcastPin(message);
+    this.#emit();
+  });
   #provider: TwitchChatProvider | null = null;
   #providerUnsubscribe: (() => void) | null = null;
   #signInAbort: AbortController | null = null;
@@ -131,7 +137,9 @@ export class AppController {
   constructor(
     private readonly settings: SettingsStore,
     private readonly builtInClientId = '',
-  ) {}
+  ) {
+    this.hub.subscribe((event) => this.pins.observe(event));
+  }
 
   async init(): Promise<void> {
     this.#applyPrefs(this.settings.get().prefs);
@@ -224,6 +232,7 @@ export class AppController {
       chatPaused: this.output.paused,
       shortcuts: { bindings: this.#shortcutBindings(), failed: this.shortcuts?.failed ?? [] },
       chatFilter: settings.chatFilter,
+      pin: { message: this.pins.message, seconds: settings.pinSeconds },
     };
   }
 
@@ -480,6 +489,27 @@ export class AppController {
   clearChatOnScreen(): void {
     this.output.clear();
     this.server.broadcastClear();
+    this.pins.unpin();
+  }
+
+  // ---------- pinned message (#52) ----------
+
+  pinMessage(message: ChatMessage): void {
+    this.pins.pin(message, this.settings.get().pinSeconds);
+  }
+
+  unpinMessage(): void {
+    this.pins.unpin();
+  }
+
+  /** Also restarts the clock of the message pinned now, so the new time applies to it as well. */
+  setPinSeconds(seconds: number): void {
+    this.settings.update((draft) => {
+      draft.pinSeconds = seconds;
+    });
+    const { message } = this.pins;
+    if (message) this.pins.pin(message, seconds);
+    else this.#emit();
   }
 
   #shortcutBindings(): ShortcutBindings {
@@ -519,6 +549,8 @@ export class AppController {
         return this.setChatPaused(!this.output.paused);
       case 'clearChat':
         return this.clearChatOnScreen();
+      case 'unpin':
+        return this.unpinMessage();
       default: {
         const unhandled: never = action;
         throw new Error(`Unknown shortcut ${String(unhandled)}`);

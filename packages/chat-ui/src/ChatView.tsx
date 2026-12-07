@@ -12,6 +12,7 @@ import { eventTitle, noticeText } from './eventText';
 import { eventKeyOf } from './events';
 import type { FeedItem } from './feed';
 import { scopeCustomCss, themeToCss } from './themeCss';
+import { pinnedStyleOf } from './themes';
 
 export interface ChatViewProps {
   theme: ChatTheme;
@@ -29,6 +30,8 @@ export interface ChatViewProps {
    * so custom CSS can switch its own words with `:lang()`. Defaults to English.
    */
   locale?: Locale;
+  /** The message the streamer pinned to the stream (#52), shown apart from the chat. */
+  pinned?: ChatMessage | null;
 }
 
 /**
@@ -36,7 +39,15 @@ export interface ChatViewProps {
  * parameters (turned into CSS by {@link themeToCss}) and optional custom CSS.
  * Every part carries a stable `chatto-*` class; see docs/theming.md.
  */
-export function ChatView({ theme, items, className, leaving, assetUrl, locale = DEFAULT_LOCALE }: ChatViewProps) {
+export function ChatView({
+  theme,
+  items,
+  className,
+  leaving,
+  assetUrl,
+  locale = DEFAULT_LOCALE,
+  pinned,
+}: ChatViewProps) {
   const id = useId();
   const scope = `.chatto-root[data-chatto-id="${id}"]`;
   const css = useMemo(
@@ -44,6 +55,13 @@ export function ChatView({ theme, items, className, leaving, assetUrl, locale = 
     [theme, scope, assetUrl],
   );
   const ordered = theme.list.direction === 'top-down' ? [...items].reverse() : items;
+  const position = pinnedStyleOf(theme).position;
+  // Keyed by message, so pinning another one plays the enter animation again.
+  const pin = pinned ? (
+    <ol className="chatto-pinned" data-position={position} key={`pin:${pinned.platform}:${pinned.id}`}>
+      <MessageRow message={pinned} theme={theme} locale={locale} />
+    </ol>
+  ) : null;
 
   return (
     <div
@@ -57,6 +75,7 @@ export function ChatView({ theme, items, className, leaving, assetUrl, locale = 
       data-leaving={leaving || undefined}
     >
       {css ? <style>{css}</style> : null}
+      {position === 'top' ? pin : null}
       <ol className="chatto-list">
         {ordered.map((item) =>
           item.kind === 'message' ? (
@@ -66,6 +85,7 @@ export function ChatView({ theme, items, className, leaving, assetUrl, locale = 
           ),
         )}
       </ol>
+      {position === 'bottom' ? pin : null}
     </div>
   );
 }

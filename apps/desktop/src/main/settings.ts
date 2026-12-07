@@ -14,6 +14,7 @@ import {
   normalizeChatFilter,
   type ChatFilterSettings,
 } from '../shared/chatFilter';
+import { normalizePinSeconds } from './pinboard';
 import type { AppPrefs } from '../shared/ipc';
 import { DEFAULT_OVERLAY_LOOK, normalizeOverlayLook, type OverlayLook } from '../shared/overlayLook';
 import { emptyShortcuts, normalizeShortcuts, type ShortcutBindings } from '../shared/shortcuts';
@@ -80,6 +81,8 @@ export interface Settings {
   shortcuts: ShortcutBindings;
   /** Which chat messages never reach the overlays and OBS (#51). */
   chatFilter: ChatFilterSettings;
+  /** Seconds a pinned message stays on stream (#52); 0 keeps it until unpinned. */
+  pinSeconds: number;
 }
 
 const defaults = (): Settings => ({
@@ -111,6 +114,7 @@ const defaults = (): Settings => ({
   share: { clientId: randomUUID(), termsAccepted: 0 },
   shortcuts: emptyShortcuts(),
   chatFilter: defaultChatFilter(),
+  pinSeconds: 0,
 });
 
 /** Sharing settings from older versions or hand edits: a missing client id gets a new one. */
@@ -206,6 +210,7 @@ export class SettingsStore {
         share: normalizeShareSettings(raw.share),
         shortcuts: normalizeShortcuts(raw.shortcuts),
         chatFilter: upgradeChatFilter(raw),
+        pinSeconds: normalizePinSeconds(raw.pinSeconds),
         customThemes: Array.isArray(raw.customThemes) ? raw.customThemes : [],
         themeLibrary: normalizeLibrary(
           raw.themeLibrary,

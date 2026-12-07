@@ -10,6 +10,7 @@ export const SHORTCUT_ACTIONS = [
   'toggleClickThrough',
   'togglePause',
   'clearChat',
+  'unpin',
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 

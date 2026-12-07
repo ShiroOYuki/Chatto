@@ -1,15 +1,27 @@
-import type { UserRole } from '@chatto/core';
-import { ArrowDown, Eraser, ListFilter, Pause, Play, Search, Trophy } from 'lucide-react';
+import type { ChatMessage, UserRole } from '@chatto/core';
+import { ArrowDown, Eraser, ListFilter, Pause, Pin, PinOff, Play, Search, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filterRuleCount } from '../../../shared/chatFilter';
 import type { AppState } from '../../../shared/ipc';
-import { ChatLine, NoticeLine, userColor } from '../components/ChatLine';
+import { ChatLine, Fragments, NoticeLine, userColor } from '../components/ChatLine';
 import { redemptionColumn, RedemptionsTile } from './RedemptionsTile';
 import { RollingNumber, Stagger } from '../components/motion';
-import { Badge, Button, EmptyState, Hint, PageHeader, Segmented, Sparkline, Tile, Toggle } from '../components/kit';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Hint,
+  PageHeader,
+  Segmented,
+  Select,
+  Sparkline,
+  Tile,
+  Toggle,
+} from '../components/kit';
 import { useMessages } from '../i18n';
 import { useChatLog, useRedemptions } from '../store';
 import { chatFilter } from '../services/chatFilter';
+import { pins, PIN_DURATIONS } from '../services/pins';
 import { ChatFilterDialog } from './ChatFilterDialog';
 
 type RoleFilter = 'all' | 'moderator' | 'subscriber' | 'vip';
@@ -36,6 +48,13 @@ export function ChatPage({ state }: { state: AppState }) {
   const rules = filterRuleCount(filter);
   // New only when the filter changes, so the memoized chat lines stay put as messages arrive.
   const hideUser = useCallback((login: string) => chatFilter.hideUser(filter, login), [filter]);
+  const pinned = state.pin.message;
+  const pinnedKey = pinned ? `${pinned.platform}:${pinned.id}` : '';
+  // Clicking the pinned message's pin takes it down; any other message replaces it (#52).
+  const togglePin = useCallback(
+    (message: ChatMessage) => (`${message.platform}:${message.id}` === pinnedKey ? pins.unpin() : pins.pin(message)),
+    [pinnedKey],
+  );
 
   useEffect(() => {
     if (!paused) setFrozen(entries);
@@ -131,6 +150,7 @@ export function ChatPage({ state }: { state: AppState }) {
             </Hint>
           </div>
 
+          {pinned ? <PinnedBar message={pinned} seconds={state.pin.seconds} /> : null}
           <div className="relative min-h-0 flex-1">
             <div
               ref={listRef}
@@ -154,6 +174,8 @@ export function ChatPage({ state }: { state: AppState }) {
                       deleted={entry.deleted}
                       filtered={entry.filtered}
                       onHideUser={hideUser}
+                      pinned={pinnedKey === `${entry.message.platform}:${entry.message.id}`}
+                      onPin={togglePin}
                     />
                   ) : (
                     <NoticeLine key={entry.id} notice={entry.notice} members={entry.members} />
@@ -207,5 +229,45 @@ export function ChatPage({ state }: { state: AppState }) {
       </Stagger>
       <ChatFilterDialog open={filterOpen} onOpenChange={setFilterOpen} filter={filter} />
     </div>
+  );
+}
+
+/** The message pinned to the stream (#52), how long it stays, and a way to take it down. */
+function PinnedBar({ message, seconds }: { message: ChatMessage; seconds: number }) {
+  const messages = useMessages();
+  const m = messages.chat.pin;
+  return (
+    <section
+      aria-label={m.title}
+      className="flex items-center gap-3 border-b border-line bg-matcha-soft/25 px-3 py-2 text-sm"
+    >
+      <Pin className="size-4 shrink-0 text-matcha-strong dark:text-matcha" />
+      <p className="min-w-0 flex-1 truncate">
+        <span
+          className={`font-semibold ${message.author.color ? 'user-color' : ''}`}
+          style={userColor(message.author.color)}
+        >
+          {message.author.displayName}
+        </span>
+        <span className="text-ink-faint">{messages.chatLog.separator}</span>
+        <Fragments fragments={message.fragments} />
+      </p>
+      <Select
+        aria-label={m.duration}
+        className="h-8 w-32 shrink-0"
+        value={String(seconds)}
+        options={PIN_DURATIONS.map((value) => ({
+          value: String(value),
+          label: value === 0 ? m.forever : m.seconds(value),
+        }))}
+        onChange={(value) => pins.setSeconds(Number(value))}
+      />
+      <Hint label={m.unpin}>
+        <Button size="sm" onClick={pins.unpin} aria-label={m.unpin}>
+          <PinOff />
+          <span className="max-[1180px]:sr-only">{m.unpin}</span>
+        </Button>
+      </Hint>
+    </section>
   );
 }

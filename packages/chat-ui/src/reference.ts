@@ -37,6 +37,15 @@ export const CLASS_REFERENCE: SelectorReference[] = [
     L('包住所有訊息的清單（<ol>）', 'The list holding every message (<ol>)', 'すべてのメッセージを包むリスト（<ol>）'),
   ),
   entry(
+    '.chatto-pinned',
+    L('釘選訊息', 'Pinned message', '固定メッセージ'),
+    L(
+      '實況主釘選到直播畫面的訊息（<ol>，裡面是一則 .chatto-message），只在有釘選時出現',
+      'The message the streamer pinned to the stream (<ol> holding one .chatto-message); only there while pinned',
+      '配信者が配信画面に固定したメッセージ（.chatto-message を1つ含む <ol>）。固定中だけ表示',
+    ),
+  ),
+  entry(
     '.chatto-message',
     L('訊息', 'Message', 'メッセージ'),
     L('一則聊天訊息（<li>）', 'One chat message (<li>)', 'チャットメッセージ1件（<li>）'),
@@ -171,6 +180,15 @@ export const ATTRIBUTE_REFERENCE: SelectorReference[] = [
       '聊天室安靜一段時間後的第一則留言（只在桌面 Overlay）',
       'The first message after chat was quiet (desktop overlay only)',
       'チャットがしばらく静かだったあとの最初のメッセージ（デスクトップオーバーレイのみ）',
+    ),
+  ),
+  entry(
+    '.chatto-pinned[data-position="bottom"]',
+    L('釘選訊息的位置', 'Pinned message position', '固定メッセージの位置'),
+    L(
+      'top（聊天室上方）或 bottom（下方）',
+      'top (above the chat) or bottom (below it)',
+      'top（チャットの上）または bottom（下）',
     ),
   ),
   entry(

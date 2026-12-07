@@ -1,6 +1,7 @@
 import {
   ChatView,
   createSpecimenEvents,
+  createSpecimenPinned,
   describeClass,
   emptyFeed,
   findEvent,
@@ -54,6 +55,7 @@ export function InspectablePreview({
   backdrop,
   mode,
   focus,
+  showPinned,
   inspect,
   highlight,
   onPick,
@@ -62,6 +64,8 @@ export function InspectablePreview({
   backdrop: Backdrop;
   mode: PreviewMode;
   focus?: SpecimenFocus;
+  /** Adds a sample pinned message (#52). */
+  showPinned?: boolean;
   inspect: boolean;
   highlight: string | null;
   onPick: (info: InspectedElement) => void;
@@ -90,6 +94,7 @@ export function InspectablePreview({
       .reduce((state, event) => reduceFeed(state, event, options, 0), emptyFeed).items;
     // Built once per focus: the specimen does not depend on styling.
   }, [focus]);
+  const pinned = useMemo(() => (showPinned ? createSpecimenPinned() : null), [showPinned]);
   const shownTheme = useMemo(() => {
     const output = outputTheme(theme);
     return mode === 'specimen' ? { ...output, animation: { ...output.animation, enter: 'none' as const } } : output;
@@ -187,6 +192,7 @@ export function InspectablePreview({
             items={mode === 'specimen' ? specimen : feed.items}
             assetUrl={assetUrl}
             locale={chatLocale}
+            pinned={pinned}
           />
           <div className="pointer-events-none absolute inset-0">
             {matches.map((box, index) => (

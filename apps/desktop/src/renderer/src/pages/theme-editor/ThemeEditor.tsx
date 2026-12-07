@@ -12,6 +12,7 @@ import { PageTransition } from '../../components/motion';
 import { appendRule } from '../../lib/cssSelector';
 import { exportTheme } from '../themeIO';
 import { AttentionPanel } from './panels/AttentionPanel';
+import { PinnedPanel } from './panels/PinnedPanel';
 import { BehaviorPanel, MotionPanel } from './panels/BehaviorPanels';
 import { CssPanel } from './panels/CssPanel';
 import { EventPanel, NoticePanel } from './panels/EventPanels';
@@ -86,6 +87,8 @@ export function ThemeEditor({
         return <RolesPanel draft={draft} setDraft={setDraft} />;
       case 'attention':
         return <AttentionPanel {...props} />;
+      case 'pinned':
+        return <PinnedPanel {...props} />;
       case 'motion':
         return <MotionPanel {...props} />;
       case 'behavior':
@@ -172,7 +175,13 @@ export function ThemeEditor({
           </Tile>
         </div>
 
-        <PreviewPane theme={draft} highlight={hl} focus={resolved.focus} onInsertRule={insertRule} />
+        <PreviewPane
+          theme={draft}
+          highlight={hl}
+          focus={resolved.focus}
+          showPinned={resolved.active === 'pinned'}
+          onInsertRule={insertRule}
+        />
       </div>
     </div>
   );

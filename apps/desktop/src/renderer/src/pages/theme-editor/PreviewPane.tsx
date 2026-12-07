@@ -24,11 +24,14 @@ export function PreviewPane({
   theme,
   highlight: hl,
   focus,
+  showPinned,
   onInsertRule,
 }: {
   theme: ChatTheme;
   highlight: PreviewHighlight;
   focus?: SpecimenFocus;
+  /** Adds a sample pinned message (#52), while its section is open. */
+  showPinned?: boolean;
   onInsertRule: (selector: string) => void;
 }) {
   const [backdrop, setBackdrop] = useState<Backdrop>('game');
@@ -96,6 +99,7 @@ export function PreviewPane({
           backdrop={backdrop}
           mode={previewMode}
           focus={specimen && focusOn ? focus : undefined}
+          showPinned={showPinned}
           inspect={hl.inspect && !picked}
           highlight={hl.highlight}
           onPick={hl.pick}

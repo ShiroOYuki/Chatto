@@ -196,6 +196,19 @@ export interface RoleStyle {
   frame?: BoxImage;
 }
 
+/** Where a pinned message sits: above or below the chat. */
+export type PinnedPosition = 'top' | 'bottom';
+export const PINNED_POSITIONS: readonly PinnedPosition[] = ['top', 'bottom'];
+
+/** Look of the pinned message (#52). The message inside keeps the theme's own message style. */
+export interface PinnedStyle {
+  position: PinnedPosition;
+  /** Size of the pinned message relative to the chat, e.g. 1.25. */
+  scale: number;
+  /** Box around the pinned message. */
+  box: BoxStyle;
+}
+
 export interface ChatThemeBehavior {
   /** Seconds before a message is removed, 0 keeps it forever. */
   messageLifetime: number;
@@ -376,6 +389,13 @@ export interface ChatTheme {
     labels?: Partial<Record<Locale, string>>;
     labelColor: string;
   };
+
+  /**
+   * The message the streamer pinned to the stream (#52), shown apart from the chat. Optional and
+   * left out until edited, so themes saved before it existed keep their content hash; renderers
+   * use `DEFAULT_PINNED` from @chatto/chat-ui when it is missing.
+   */
+  pinned?: PinnedStyle;
 
   options: ChatThemeBehavior;
 

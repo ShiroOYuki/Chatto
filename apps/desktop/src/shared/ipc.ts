@@ -5,6 +5,7 @@
 import type {
   AlertSettings,
   ChatLocalePref,
+  ChatMessage,
   Locale,
   ChatTheme,
   ConnectionState,
@@ -195,6 +196,8 @@ export interface AppState {
   shortcuts: { bindings: ShortcutBindings; failed: ShortcutAction[] };
   /** Which chat messages never reach the overlays and OBS (#51). */
   chatFilter: ChatFilterSettings;
+  /** The message pinned to the stream (#52), and how long a new pin stays (0 = until unpinned). */
+  pin: { message: ChatMessage | null; seconds: number };
 }
 
 /**
@@ -304,6 +307,11 @@ export interface ChattoApi {
   /** Binds a global shortcut (an Electron accelerator; empty removes it). */
   setShortcut(action: ShortcutAction, accelerator: string): Promise<ShortcutResult>;
   setChatFilter(filter: ChatFilterSettings): Promise<void>;
+  /** Shows a chat message large on the desktop overlay and OBS, replacing any pinned one (#52). */
+  pinMessage(message: ChatMessage): Promise<void>;
+  unpinMessage(): Promise<void>;
+  /** How long a new pin stays on stream; 0 keeps it until unpinned. */
+  setPinSeconds(seconds: number): Promise<void>;
 
   /** Theme sharing (GitHub #4); the account shows in `state.share`. */
   share<K extends ShareMethod>(method: K, ...args: Parameters<ShareApi[K]>): Promise<Awaited<ReturnType<ShareApi[K]>>>;
@@ -386,6 +394,9 @@ export const IPC = {
   clearChatOnScreen: 'outputs:clear',
   setShortcut: 'shortcuts:set',
   setChatFilter: 'chat-filter:set',
+  pinMessage: 'pin:pin',
+  unpinMessage: 'pin:unpin',
+  setPinSeconds: 'pin:set-seconds',
   share: 'share:call',
   captureThumbnail: 'share:capture-thumbnail',
   exportDiagnostics: 'diagnostics:export',

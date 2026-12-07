@@ -1,6 +1,6 @@
 import { noticeText } from '@chatto/chat-ui';
 import type { ChatMessage, ChatNotice, MessageFragment, UserRole } from '@chatto/core';
-import { ChevronRight, EyeOff, Gift, Megaphone, PartyPopper, Swords } from 'lucide-react';
+import { ChevronRight, EyeOff, Gift, Megaphone, PartyPopper, Pin, PinOff, Swords } from 'lucide-react';
 import { memo, useState, type CSSProperties } from 'react';
 import { motion } from './motion';
 import { Badge, Hint } from './kit';
@@ -81,6 +81,8 @@ export const ChatLine = memo(function ChatLine({
   deleted,
   filtered,
   onHideUser,
+  pinned,
+  onPin,
   showTime = true,
 }: {
   message: ChatMessage;
@@ -89,11 +91,16 @@ export const ChatLine = memo(function ChatLine({
   filtered?: FilterReason;
   /** Offers to hide the author's messages from the outputs; keep it stable, the line is memoized. */
   onHideUser?: (login: string) => void;
+  /** This message is pinned to the stream (#52). */
+  pinned?: boolean;
+  /** Pins the message to the stream, or unpins it when it is the pinned one; keep it stable. */
+  onPin?: (message: ChatMessage) => void;
   showTime?: boolean;
 }) {
   const m = useMessages().chatLog;
   const role = message.author.roles.find(isLabelled);
   const hideLabel = m.hideUser(message.author.displayName);
+  const pinLabel = pinned ? m.unpin : m.pin;
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -132,7 +139,27 @@ export const ChatLine = memo(function ChatLine({
             <Badge>{m.filtered(m.filteredBy[filtered])}</Badge>
           </span>
         ) : null}
+        {pinned ? (
+          <span className="ml-2 align-[1px]">
+            <Badge tone="matcha">
+              <Pin className="size-3" /> {m.pinned}
+            </Badge>
+          </span>
+        ) : null}
       </div>
+      {onPin && !deleted ? (
+        <Hint label={pinLabel}>
+          <button
+            type="button"
+            aria-label={pinLabel}
+            aria-pressed={pinned ?? false}
+            onClick={() => onPin(message)}
+            className={`grid size-6 shrink-0 place-items-center self-start rounded-lg text-ink-faint transition-opacity group-hover:opacity-100 hover:bg-tile hover:text-ink focus-visible:opacity-100 [&>svg]:size-3.5 ${pinned ? 'opacity-100 text-matcha-strong dark:text-matcha' : 'opacity-0'}`}
+          >
+            {pinned ? <PinOff /> : <Pin />}
+          </button>
+        </Hint>
+      ) : null}
       {onHideUser && filtered !== 'user' ? (
         <Hint label={hideLabel}>
           <button

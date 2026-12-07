@@ -101,6 +101,7 @@ function fakeSettings(initial: Partial<Settings> = {}) {
     share: { clientId: 'client', termsAccepted: 0 },
     shortcuts: emptyShortcuts(),
     chatFilter: defaultChatFilter(),
+    pinSeconds: 0,
     themeLibrary: { folders: [], folderOf: {}, collapsed: [] },
     themeTrash: [],
     ...initial,
@@ -126,6 +127,7 @@ function setup(initial?: Partial<Settings>, builtInClientId = '') {
     refreshThemes: vi.fn(),
     broadcastLocale: vi.fn(),
     broadcastClear: vi.fn(),
+    broadcastPin: vi.fn(),
   };
   const fakeWindow = () => {
     let open = false;
@@ -940,5 +942,51 @@ describe('AppController shortcuts, pause and clear (#53)', () => {
     expect(settings.get().shortcuts.clearChat).toBe('');
     expect(controller.setShortcut('togglePause', '')).toEqual({ ok: true });
     expect(controller.state().shortcuts.bindings.togglePause).toBe('');
+  });
+});
+
+describe('AppController pinned message (#52)', () => {
+  const pinnable = () => mockMessage(MOCK_USERS[1]!, [{ type: 'text', text: 'read me' }]);
+
+  it('pins a message to the chat outputs, shows it in the state and unpins it by shortcut', () => {
+    const { controller, server } = setup();
+    const message = pinnable();
+    controller.pinMessage(message);
+    expect(server.broadcastPin).toHaveBeenLastCalledWith(message);
+    expect(controller.state().pin).toEqual({ message, seconds: 0 });
+    controller.runShortcut('unpin');
+    expect(server.broadcastPin).toHaveBeenLastCalledWith(null);
+    expect(controller.state().pin.message).toBeNull();
+  });
+
+  it('takes the pin down when moderation deletes it or the chat is cleared on screen', () => {
+    const { controller, server } = setup();
+    const message = pinnable();
+    controller.pinMessage(message);
+    controller.hub.publish({
+      type: 'message-deleted',
+      platform: message.platform,
+      channelId: message.channelId,
+      messageId: message.id,
+    });
+    expect(controller.pins.message).toBeNull();
+    controller.pinMessage(message);
+    controller.runShortcut('clearChat');
+    expect(controller.pins.message).toBeNull();
+    expect(server.broadcastPin).toHaveBeenLastCalledWith(null);
+  });
+
+  it('saves how long pins stay and applies it to the pinned message too', () => {
+    vi.useFakeTimers();
+    try {
+      const { controller } = setup();
+      controller.pinMessage(pinnable());
+      controller.setPinSeconds(10);
+      expect(controller.state().pin.seconds).toBe(10);
+      vi.advanceTimersByTime(10_000);
+      expect(controller.pins.message).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

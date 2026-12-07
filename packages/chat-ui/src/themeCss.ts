@@ -10,7 +10,7 @@ import {
   type ShadowSpec,
   type Sides,
 } from '@chatto/core';
-import { mapThemeImages } from './themes';
+import { mapThemeImages, pinnedStyleOf } from './themes';
 
 /**
  * Turns theme parameters into CSS for the shared chat markup. This is the
@@ -506,6 +506,28 @@ export function themeToCss(theme: ChatTheme, scope = '.chatto-root', options: Th
     'box-shadow: none',
   ]);
 
+  // The pinned message (#52): its own box above or below the chat, holding an ordinary message row
+  // a size up. Margins push it to its end of the root whichever way the chat runs.
+  const pinned = pinnedStyleOf(theme);
+  rule('.chatto-pinned', [
+    'list-style: none',
+    'flex: none',
+    'display: flex',
+    'flex-direction: column',
+    `font-size: ${em(pinned.scale)}`,
+    pinned.position === 'top' ? 'margin: 0 0 auto' : 'margin: auto 0 0',
+    'position: relative',
+    'z-index: 1',
+    ...boxDeclarations(pinned.box),
+  ]);
+  // A full chat overflows its list; clip it there so the oldest rows never run over the pin.
+  rule('.chatto-pinned + .chatto-list, .chatto-list:has(+ .chatto-pinned)', [
+    'overflow: clip',
+    'overflow-clip-margin: 6px',
+  ]);
+  rule('.chatto-pinned + .chatto-list', ['margin-top: 8px']);
+  rule('.chatto-list:has(+ .chatto-pinned)', ['margin-bottom: 8px']);
+
   // Per-role / highlight overrides.
   const surfaceIsBody = hasFill(body.box.background);
   for (const [key, style] of Object.entries(theme.roles) as [RoleKey, NonNullable<ChatTheme['roles'][RoleKey]>][]) {
@@ -542,7 +564,7 @@ export function themeToCss(theme: ChatTheme, scope = '.chatto-root', options: Th
   const enter = enterKind ? `chatto-enter-${enterKind} ${animation.duration}ms ${ENTER_EASING[enterKind]} both` : null;
   if (enterKind) {
     rules.push(`@keyframes chatto-enter-${enterKind} { ${ENTER_KEYFRAMES[enterKind]} }`);
-    motion.push(`${at} .chatto-list > li {\n  animation: ${enter};\n}`);
+    motion.push(`${at} .chatto-list > li, ${at} .chatto-pinned > li {\n  animation: ${enter};\n}`);
   }
   if (animation.exit !== 'none' && animation.duration > 0) {
     rules.push(`@keyframes chatto-exit-${animation.exit} { ${EXIT_KEYFRAMES[animation.exit]} }`);

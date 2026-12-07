@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutList,
   MessageSquare,
+  Pin,
   Shapes,
   SlidersHorizontal,
   Wand,
@@ -28,6 +29,7 @@ export type BaseSectionId =
   | 'notice'
   | 'roles'
   | 'attention'
+  | 'pinned'
   | 'motion'
   | 'behavior'
   | 'css';
@@ -92,6 +94,7 @@ export const SECTIONS: SectionDefinition[] = [
     selector: '.chatto-message[data-highlight~="after-silence"]',
     focus: 'attention',
   },
+  { id: 'pinned', icon: <Pin />, styledOnly: true, selector: '.chatto-pinned', focus: 'pinned' },
   { id: 'motion', icon: <Wand />, styledOnly: true },
   { id: 'behavior', icon: <SlidersHorizontal /> },
   { id: 'css', icon: <Braces /> },

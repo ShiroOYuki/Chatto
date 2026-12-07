@@ -1,13 +1,14 @@
 import {
   ChatView,
   createSpecimenEvents,
+  createSpecimenPinned,
   DEFAULT_THEME_ID,
   getPresetTheme,
   PRESET_THEMES,
   startMockStream,
   useChatFeed,
 } from '@chatto/chat-ui';
-import type { ChatTheme, Locale, ViewerTarget } from '@chatto/core';
+import type { ChatMessage, ChatTheme, Locale, ViewerTarget } from '@chatto/core';
 import { useEffect, useState } from 'react';
 import { AlertsApp } from './AlertsApp';
 import { connectToApp } from './connection';
@@ -23,6 +24,8 @@ if (target === 'alerts') document.body.dataset.alerts = '';
 const isMock = params.has('mock');
 /** `?specimen` renders the fixed specimen set once, for screenshots and visual tests. */
 const isSpecimen = params.has('specimen');
+/** `&pinned` adds a pinned message to the mock or specimen chat (#52). */
+const mockPinned = params.has('pinned') ? createSpecimenPinned() : null;
 const themeFromQuery = params.get('theme');
 const fallbackTheme = getPresetTheme(themeFromQuery ?? DEFAULT_THEME_ID) ?? PRESET_THEMES[0]!;
 
@@ -42,6 +45,7 @@ export function App() {
 function ChatApp() {
   const [theme, setTheme] = useState<ChatTheme>(fallbackTheme);
   const [locale, setLocale] = useState<Locale>(() => initialLocale(params));
+  const [pinned, setPinned] = useState<ChatMessage | null>(mockPinned);
   const feed = useChatFeed(theme.options);
   const { push, reset } = feed;
 
@@ -53,20 +57,22 @@ function ChatApp() {
       wsUrl,
       target,
       {
-        onHello: (nextTheme, backlog, nextLocale) => {
+        onHello: (nextTheme, backlog, nextLocale, nextPinned) => {
           setTheme(nextTheme);
           if (nextLocale) setLocale(nextLocale);
+          setPinned(nextPinned ?? null);
           reset(backlog);
         },
         onEvent: push,
         onTheme: setTheme,
         onLocale: setLocale,
         onClear: () => reset([]),
+        onPin: setPinned,
         onStatus: () => undefined,
       },
       themeFromQuery ?? undefined,
     );
   }, [push, reset]);
 
-  return <ChatView theme={theme} items={feed.items} locale={locale} />;
+  return <ChatView theme={theme} items={feed.items} locale={locale} pinned={pinned} />;
 }

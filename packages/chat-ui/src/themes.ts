@@ -2,8 +2,10 @@ import {
   DEFAULT_LOCALE,
   isValidImageSrc,
   LOCALES,
+  PINNED_POSITIONS,
   type Locale,
   type Localized,
+  type PinnedStyle,
   THEME_SCHEMA_VERSION,
   type BoxImage,
   type BoxImageRepeat,
@@ -461,6 +463,23 @@ const PRESET_NAMES: Partial<Record<string, Localized>> = {
   plain: { 'zh-TW': '空白（從零開始）', en: 'Blank slate', ja: '白紙（ゼロから）' },
 };
 
+/** Look of a pinned message (#52) in themes that leave `pinned` out: above the chat, a size up. */
+export const DEFAULT_PINNED: PinnedStyle = { position: 'top', scale: 1.25, box: emptyBox() };
+
+/** A theme's pinned message look, with the default for themes that have none. */
+export const pinnedStyleOf = (theme: ChatTheme): PinnedStyle => theme.pinned ?? DEFAULT_PINNED;
+
+/** A stored `pinned` with every field present and in range; left out when there is nothing usable. */
+function sanitizePinned(raw: unknown): PinnedStyle | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const merged = mergeDeep(DEFAULT_PINNED, raw);
+  return {
+    position: PINNED_POSITIONS.includes(merged.position) ? merged.position : DEFAULT_PINNED.position,
+    scale: finite(merged.scale, DEFAULT_PINNED.scale, 0.5, 4),
+    box: merged.box,
+  };
+}
+
 /** Default text of the quiet-spell reminder label (`attention.label`). */
 export const ATTENTION_LABEL: Localized = { 'zh-TW': '新留言', en: 'New', ja: '新着' };
 
@@ -611,14 +630,16 @@ function normalizeSchema(raw: unknown): ChatTheme {
   for (const [key, template] of Object.entries(theme.eventText ?? {})) {
     if (typeof template === 'string' && template.trim()) eventText[key] = template;
   }
-  const { origin: _origin, ...rest } = theme;
+  const { origin: _origin, pinned: _pinned, ...rest } = theme;
   const origin = sanitizeOrigin(data.origin);
+  const pinned = sanitizePinned(data.pinned);
   const { labels: rawLabels, ...attention } = theme.attention;
   const labels = sanitizeLabels(rawLabels);
   return mapThemeImages(
     {
       ...rest,
       ...(origin ? { origin } : {}),
+      ...(pinned ? { pinned } : {}),
       attention: labels ? { ...attention, labels } : attention,
       roles,
       events,
