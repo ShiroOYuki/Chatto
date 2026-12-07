@@ -363,4 +363,3 @@ describe('pinned message (#52)', () => {
     expect(bottom).toMatch(/\.chatto-pinned \{[^}]*font-size: 2em[^}]*margin: auto 0 0/);
   });
 });
-

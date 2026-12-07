@@ -3,8 +3,7 @@ import { chatMessage, expect, test, VIEWER_URL } from '../fixtures';
 
 // Pinning a chat message to the stream (#52), from the chat page's log.
 
-const pinState = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => window.__chattoMock!.getState().pin);
+const pinState = (page: import('@playwright/test').Page) => page.evaluate(() => window.__chattoMock!.getState().pin);
 
 test('a message is pinned from the log, its time set, and unpinned', async ({ panel, page }) => {
   await panel.open('page=chat');
