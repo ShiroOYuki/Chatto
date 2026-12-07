@@ -345,15 +345,17 @@ export class ShareClient {
   ): Promise<ShareResult<ShareThemeSummary>> {
     const theme = this.options.themes().find((item) => item.id === themeId && !item.builtIn);
     if (!theme) return shareFail('not-found');
+    // Hidden users and prefixes are the streamer's own filter (#51, now global), never shared.
+    const shared: ChatTheme = { ...theme, options: { ...theme.options, hiddenUsers: [], hiddenPrefixes: [] } };
     const sizes = new Map<string, number>();
-    for (const src of themeImageSources(theme)) {
+    for (const src of themeImageSources(shared)) {
       const file = assetFileOf(src);
       if (file) sizes.set(src, (await this.options.assets.read(file))?.byteLength ?? 0);
     }
-    const issues = checkPublish(theme, meta, { assetBytes: (src) => sizes.get(src) ?? 0 });
+    const issues = checkPublish(shared, meta, { assetBytes: (src) => sizes.get(src) ?? 0 });
     if (issues.length) return shareFail('invalid', issues);
     const result = await this.#authed(async (token) => {
-      const uploaded = await this.#uploadImages(token, theme);
+      const uploaded = await this.#uploadImages(token, shared);
       if (!uploaded.ok) return uploaded;
       const input = { ...meta, theme: uploaded.value, ...(thumbnail ? { thumbnail } : {}) };
       return shareId ? this.options.backend.update(token, shareId, input) : this.options.backend.publish(token, input);

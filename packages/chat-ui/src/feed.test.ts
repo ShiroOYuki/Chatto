@@ -32,11 +32,15 @@ describe('feed reducer', () => {
     expect(state.items).toHaveLength(0);
   });
 
-  it('filters hidden prefixes and expires old items', () => {
+  it("ignores a theme's old hidden lists (the app filters chat globally) and expires old items", () => {
     const event = createMockMessage();
     if (event.type !== 'message') throw new Error('expected message');
-    const hidden = { ...options, hiddenPrefixes: [event.message.text.slice(0, 1)] };
-    expect(reduceFeed(emptyFeed, event, hidden).items).toHaveLength(0);
+    const old = {
+      ...options,
+      hiddenUsers: [event.message.author.login],
+      hiddenPrefixes: [event.message.text.slice(0, 1)],
+    };
+    expect(reduceFeed(emptyFeed, event, old).items).toHaveLength(1);
 
     const state = reduceFeed(emptyFeed, event, options, 0);
     expect(expireFeed(state, { ...options, messageLifetime: 5 }, 10_000).items).toHaveLength(0);

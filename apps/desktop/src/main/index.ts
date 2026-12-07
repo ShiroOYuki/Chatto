@@ -26,6 +26,7 @@ import { OpenedThemeFiles, themeFilesFromArgv } from './opened-files';
 import { GlobalShortcuts } from './shortcuts';
 import { isShortcutAction } from '../shared/shortcuts';
 import { ControlLog } from '../shared/controlLog';
+import type { ChatFilterSettings } from '../shared/chatFilter';
 import { SoundPlayer } from './sound-player';
 import { WindowRelease } from './window-release';
 import { Logger } from './logger';
@@ -366,6 +367,10 @@ function registerIpc(controller: AppController, settings: SettingsStore): void {
     }
     return controller.setShortcut(action, accelerator);
   });
+  ipcMain.handle(IPC.setChatFilter, (_e, filter: unknown) => {
+    if (!filter || typeof filter !== 'object') throw new Error('Invalid chat filter');
+    controller.setChatFilter(filter as Partial<ChatFilterSettings>);
+  });
   ipcMain.handle(IPC.share, (_e, method: unknown, ...args: unknown[]) => {
     if (!isShareMethod(method) || !controller.share) throw new Error('Unknown share call');
     const call = controller.share[method] as (...params: unknown[]) => unknown;
@@ -582,7 +587,10 @@ async function bootstrap(): Promise<void> {
   openedFiles = opened;
   controller.openedThemeFiles = () => opened.list;
   // The session log lives here, so the control panel window can be released to the tray (#57).
-  controller.hub.subscribe((event) => send(IPC.chatEvent, controlLog.receive(event)));
+  // Filtered messages stay in the log, marked, so the streamer sees what was held back (#51).
+  controller.hub.subscribe((event) =>
+    send(IPC.chatEvent, controlLog.receive(event, Date.now(), controller.filterReason(event))),
+  );
   const soundPlayer = new SoundPlayer((window, query) =>
     isDev && process.env.ELECTRON_RENDERER_URL
       ? window.loadURL(`${process.env.ELECTRON_RENDERER_URL}/sound.html?${new URLSearchParams(query)}`)

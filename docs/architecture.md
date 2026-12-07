@@ -23,6 +23,7 @@
 - **事件 Overlay 視窗** 和 Overlay 視窗同一個類別（`OverlayWindow`），預設放在右上角，載入 `/alerts`，一次顯示一張事件卡片。
 - **視窗外觀**（`shared/overlayLook.ts`）：兩個桌面視窗各有背景顏色、背景不透明度、聊天室不透明度（`settings.overlay.look`、`settings.alertsOverlay.look`，舊設定由 `normalizeOverlayLook` 補成透明背景、不透明度 100%）。這是視窗設定，不是主題參數，也不經過 WebSocket：`OverlayWindow` 在每次載入完成與設定改變時，用 `executeJavaScript` 在 `<html>` 設 `--chatto-backdrop`、`--chatto-chat-opacity`，`viewer.css` 套到 `body` 背景與 `#root` 的 `opacity`。OBS 的頁面沒有這兩個變數，維持透明；編輯模式的背景會蓋過自訂背景。
 - **輸出路由**：`AppController.route(target, event)` 決定每個輸出收到什麼，由 LocalServer 在推送與 backlog 時套用。
+  - **聊天過濾**（#51，`shared/chatFilter.ts`）：全域一套規則（隱藏的使用者、開頭字元、關鍵字、含連結的訊息），在 route 之前擋掉，三個輸出都不會收到；控制台的聊天紀錄仍列出，淡化並標示原因。只過濾聊天訊息，事件與事件附帶的留言不過濾。舊主題的 `hiddenUsers`／`hiddenPrefixes` 升級時合併進全域設定一次，之後主題裡的值不再使用。
   - `embed`（OBS）：原樣收到所有事件；提醒頁關掉「顯示在 OBS」時略過忠誠點數兌換。
   - 所有輸出都略過 `meta.shownAsMessage` 的通知（同一次兌換已經以聊天訊息出現）。
   - `overlay`：沉寂後的第一則留言加上 `after-silence` highlight；開啟「桌面聊天室不重複顯示」且事件 Overlay 開著時，略過會跳卡片的事件。

@@ -43,7 +43,7 @@ export const StaticThemePreview = memo(function StaticThemePreview({
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
   const items = useMemo(() => {
-    const options = { ...theme.options, hiddenPrefixes: [], hiddenUsers: [], maxMessages: 5 };
+    const options = { ...theme.options, maxMessages: 5 };
     return SAMPLE_EVENTS.reduce((state, event) => reduceFeed(state, event, options, 0), emptyFeed).items;
   }, [theme]);
   const outputTheme = useOutputTheme();

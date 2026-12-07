@@ -9,7 +9,6 @@ import { mockMessage, MOCK_USERS, sampleEvent } from '@chatto/chat-ui';
 import { describe, expect, it } from 'vitest';
 import { alertCue, markAfterSilence, SilenceTracker } from './alerts';
 
-const display = { messageLifetime: 0, maxMessages: 50, hiddenUsers: ['nightbot'], hiddenPrefixes: ['!'] };
 const silence = { ...defaultAlertSettings().silence, thresholdSeconds: 60 };
 const say = (text: string, user = MOCK_USERS[1]!): ChatMessage => mockMessage(user, [{ type: 'text', text }]);
 
@@ -17,31 +16,29 @@ describe('SilenceTracker', () => {
   it('flags the first message after the threshold, counting from when the channel connected', () => {
     const tracker = new SilenceTracker();
     tracker.reset(0);
-    expect(tracker.observe(say('hi'), 59_000, silence, display)).toBe(false);
-    expect(tracker.observe(say('again'), 100_000, silence, display)).toBe(false);
-    expect(tracker.observe(say('anyone?'), 160_000, silence, display)).toBe(true);
+    expect(tracker.observe(say('hi'), 59_000, silence)).toBe(false);
+    expect(tracker.observe(say('again'), 100_000, silence)).toBe(false);
+    expect(tracker.observe(say('anyone?'), 160_000, silence)).toBe(true);
   });
 
   it('does not flag before it knows when chat started', () => {
-    expect(new SilenceTracker().observe(say('hi'), 999_000, silence, display)).toBe(false);
+    expect(new SilenceTracker().observe(say('hi'), 999_000, silence)).toBe(false);
   });
 
-  it('ignores bots, commands and event messages entirely', () => {
+  // Bots and commands: the controller leaves out what the chat filter holds back (#51).
+  it('ignores event messages entirely', () => {
     const tracker = new SilenceTracker();
     tracker.reset(0);
-    const bot = { ...MOCK_USERS[1]!, login: 'nightbot' };
-    expect(tracker.observe(say('timer', bot), 70_000, silence, display)).toBe(false);
-    expect(tracker.observe(say('!uptime'), 80_000, silence, display)).toBe(false);
     const cheer = sampleEvent('twitch:cheer') as Extract<ChatEvent, { type: 'message' }>;
-    expect(tracker.observe(cheer.message, 90_000, silence, display)).toBe(false);
+    expect(tracker.observe(cheer.message, 90_000, silence)).toBe(false);
     // None of those reset the quiet spell.
-    expect(tracker.observe(say('hello'), 95_000, silence, display)).toBe(true);
+    expect(tracker.observe(say('hello'), 95_000, silence)).toBe(true);
   });
 
   it('keeps tracking but stays quiet while disabled', () => {
     const tracker = new SilenceTracker();
     tracker.reset(0);
-    expect(tracker.observe(say('hi'), 120_000, { ...silence, enabled: false }, display)).toBe(false);
+    expect(tracker.observe(say('hi'), 120_000, { ...silence, enabled: false })).toBe(false);
   });
 
   it('marks a copy of the message once', () => {

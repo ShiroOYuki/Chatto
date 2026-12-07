@@ -1,7 +1,8 @@
-import { createMockMessage, createMockNotice, PRESET_THEMES } from '@chatto/chat-ui';
+import { createMockMessage, createMockNotice, mockMessage, MOCK_USERS, PRESET_THEMES } from '@chatto/chat-ui';
 import { defaultAlertSettings, type ChatEvent, type ChatTheme, type SoundSetting } from '@chatto/core';
 import type { AppState, ChattoApi, CssFileChange, ObsPluginStatus } from '../../shared/ipc';
 import { ControlLog, type LoggedChatEvent } from '../../shared/controlLog';
+import { chatFilterMatcher, defaultChatFilter, normalizeChatFilter } from '../../shared/chatFilter';
 import { DEFAULT_OVERLAY_LOOK, normalizeOverlayLook } from '../../shared/overlayLook';
 import type { UpdateNote } from '../../shared/updateNotes';
 import { duplicateOf, emptyShortcuts } from '../../shared/shortcuts';
@@ -175,6 +176,7 @@ function createMockApi(): ChattoApi {
       : [],
     chatPaused: false,
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
+    chatFilter: defaultChatFilter(),
   };
   if (params.has('onboarding')) {
     state.auth = { status: 'signed-out' };
@@ -211,7 +213,8 @@ function createMockApi(): ChattoApi {
     stateListeners.forEach((listener) => listener(state));
   };
   const emitChat = (event: ChatEvent) => {
-    const item = log.receive(event);
+    const filtered = event.type === 'message' ? chatFilterMatcher(state.chatFilter)(event.message) : null;
+    const item = log.receive(event, Date.now(), filtered ?? undefined);
     chatListeners.forEach((listener) => listener(item));
   };
   const library = (): LibraryState & { trash: TrashedTheme[] } => ({
@@ -284,6 +287,16 @@ function createMockApi(): ChattoApi {
       if (roll < 0.08 && sent.length > 3) {
         const messageId = sent[sent.length - 3]!;
         return emitChat({ type: 'message-deleted', platform: 'twitch', channelId: '1', messageId });
+      }
+      // A command and a bot's answer now and then, for the chat filter (#51).
+      if (roll < 0.12) {
+        const bot = { ...MOCK_USERS[2]!, id: 'bot', login: 'nightbot', displayName: 'Nightbot', roles: [] };
+        const command = mockMessage(MOCK_USERS[3]!, [{ type: 'text', text: '!uptime' }]);
+        emitChat({ type: 'message', message: command });
+        return emitChat({
+          type: 'message',
+          message: mockMessage(bot, [{ type: 'text', text: '已經開台 1 小時 23 分' }]),
+        });
       }
       const event = createMockMessage();
       if (event.type === 'message') sent = [...sent.slice(-20), event.message.id];
@@ -422,6 +435,7 @@ function createMockApi(): ChattoApi {
       set({ shortcuts: { ...state.shortcuts, bindings: { ...state.shortcuts.bindings, [action]: accelerator } } });
       return { ok: true };
     },
+    setChatFilter: async (filter) => set({ chatFilter: normalizeChatFilter(filter) }),
     share: (method, ...args) => {
       const call = share[method] as (...params: unknown[]) => unknown;
       return Promise.resolve(call.apply(share, args)) as never;

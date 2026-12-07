@@ -84,7 +84,7 @@ export function InspectablePreview({
   const assetUrl = useThemeAssetUrl();
 
   const specimen = useMemo(() => {
-    const options = { ...theme.options, hiddenPrefixes: [], hiddenUsers: [], maxMessages: 100, messageLifetime: 0 };
+    const options = { ...theme.options, maxMessages: 100, messageLifetime: 0 };
     return createSpecimenEvents()
       .filter((event) => !focus || matchesFocus(event, focus))
       .reduce((state, event) => reduceFeed(state, event, options, 0), emptyFeed).items;

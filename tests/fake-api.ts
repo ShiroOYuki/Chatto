@@ -5,6 +5,7 @@ import type { AppState, ChattoApi, CssFileChange } from '../apps/desktop/src/sha
 import { ControlLog, type LoggedChatEvent } from '../apps/desktop/src/shared/controlLog';
 import { DEFAULT_OVERLAY_LOOK } from '../apps/desktop/src/shared/overlayLook';
 import { emptyShortcuts } from '../apps/desktop/src/shared/shortcuts';
+import { chatFilterMatcher, defaultChatFilter } from '../apps/desktop/src/shared/chatFilter';
 
 export function sampleState(patch: Partial<AppState> = {}): AppState {
   return {
@@ -41,6 +42,7 @@ export function sampleState(patch: Partial<AppState> = {}): AppState {
     openedThemeFiles: [],
     chatPaused: false,
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
+    chatFilter: defaultChatFilter(),
     ...patch,
   };
 }
@@ -144,6 +146,7 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
     setChatPaused: resolved(),
     clearChatOnScreen: resolved(),
     setShortcut: vi.fn(async () => ({ ok: true as const })),
+    setChatFilter: resolved(),
     share: vi.fn(async () => ({ ok: false, error: 'unknown' })),
     captureThumbnail: vi.fn(async () => null),
     exportDiagnostics: vi.fn(async () => true),
@@ -153,7 +156,9 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
       stateListeners.forEach((listener) => listener(fake.state));
     },
     pushChat(event: ChatEvent) {
-      const item = log.receive(event);
+      // Marked like the main process does, by the chat filter in the current state.
+      const filtered = event.type === 'message' ? chatFilterMatcher(fake.state.chatFilter)(event.message) : null;
+      const item = log.receive(event, Date.now(), filtered ?? undefined);
       chatListeners.forEach((listener) => listener(item));
     },
     resetControlLog() {

@@ -188,7 +188,7 @@ export function OverviewPage({ state, onNavigate }: { state: AppState; onNavigat
           >
             {recentMessages.map((entry) =>
               entry.kind === 'message' ? (
-                <ChatLine key={entry.id} message={entry.message} deleted={entry.deleted} />
+                <ChatLine key={entry.id} message={entry.message} deleted={entry.deleted} filtered={entry.filtered} />
               ) : null,
             )}
           </div>

@@ -63,7 +63,6 @@ export function reduceAlerts(state: AlertQueueState, action: AlertAction): Alert
       const { event, cue, options } = action;
       if (event.type === 'message' || event.type === 'notice') {
         if (!cue) return state;
-        // Display rules still apply, so a hidden bot never pops up.
         const item = reduceFeed(emptyFeed, event, { ...options, maxMessages: 1 }).items[0];
         if (!item) return state;
         const alert = { item, cue };

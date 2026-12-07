@@ -1,5 +1,6 @@
 import { groupNotice, type NoticeGroupAccess } from '@chatto/chat-ui/noticeGroups';
 import { noticeGroup, type ChatEvent, type ChatMessage, type ChatNotice } from '@chatto/core';
+import type { FilterReason } from './chatFilter';
 
 /**
  * The control panel's chat log: every message and notice of this session,
@@ -10,7 +11,8 @@ import { noticeGroup, type ChatEvent, type ChatMessage, type ChatNotice } from '
  */
 
 export type LogEntry =
-  | { kind: 'message'; id: string; at: number; message: ChatMessage; deleted: boolean }
+  /** `filtered`: the chat filter held it back from the outputs (#51); the log still lists it. */
+  | { kind: 'message'; id: string; at: number; message: ChatMessage; deleted: boolean; filtered?: FilterReason }
   /** `members`: notices of the same batch merged into this one (e.g. each gifted sub of a community gift). */
   | { kind: 'notice'; id: string; at: number; notice: ChatNotice; members: ChatNotice[] };
 
@@ -39,7 +41,7 @@ export const emptyChatLog: ChatLogState = {
 
 export type ChatLogAction =
   /** `at`: when the control panel received the event. */
-  | { type: 'event'; event: ChatEvent; at: number }
+  | { type: 'event'; event: ChatEvent; at: number; filtered?: FilterReason }
   /** Empties the log; the session stats stay. */
   | { type: 'clear' };
 
@@ -66,12 +68,19 @@ function markDeleted(state: ChatLogState, matches: (message: ChatMessage) => boo
   };
 }
 
-function receive(state: ChatLogState, event: ChatEvent, at: number): ChatLogState {
+function receive(state: ChatLogState, event: ChatEvent, at: number, filtered?: FilterReason): ChatLogState {
   switch (event.type) {
     case 'message': {
       const { message } = event;
       const chatter = `${message.platform}:${message.author.id}`;
-      const entry: LogEntry = { kind: 'message', id: message.id, at, message, deleted: false };
+      const entry: LogEntry = {
+        kind: 'message',
+        id: message.id,
+        at,
+        message,
+        deleted: false,
+        ...(filtered ? { filtered } : {}),
+      };
       return {
         ...state,
         entries: [...state.entries, entry].slice(-LOG_LIMIT),
@@ -114,7 +123,7 @@ function receive(state: ChatLogState, event: ChatEvent, at: number): ChatLogStat
 export function reduceChatLog(state: ChatLogState, action: ChatLogAction): ChatLogState {
   switch (action.type) {
     case 'event':
-      return receive(state, action.event, action.at);
+      return receive(state, action.event, action.at, action.filtered);
     case 'clear':
       return { ...state, entries: [] };
   }

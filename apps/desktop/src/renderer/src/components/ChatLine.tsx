@@ -1,9 +1,10 @@
 import { noticeText } from '@chatto/chat-ui';
 import type { ChatMessage, ChatNotice, MessageFragment, UserRole } from '@chatto/core';
-import { ChevronRight, Gift, Megaphone, PartyPopper, Swords } from 'lucide-react';
+import { ChevronRight, EyeOff, Gift, Megaphone, PartyPopper, Swords } from 'lucide-react';
 import { memo, useState, type CSSProperties } from 'react';
 import { motion } from './motion';
-import { Badge } from './kit';
+import { Badge, Hint } from './kit';
+import type { FilterReason } from '../../../shared/chatFilter';
 import { useLocale, useMessages } from '../i18n';
 
 type LabelledRole = 'broadcaster' | 'moderator' | 'vip' | 'subscriber';
@@ -78,18 +79,25 @@ export function Fragments({ fragments }: { fragments: MessageFragment[] }) {
 export const ChatLine = memo(function ChatLine({
   message,
   deleted,
+  filtered,
+  onHideUser,
   showTime = true,
 }: {
   message: ChatMessage;
   deleted?: boolean;
+  /** The chat filter held it back from the outputs (#51): dimmed, with the reason. */
+  filtered?: FilterReason;
+  /** Offers to hide the author's messages from the outputs; keep it stable, the line is memoized. */
+  onHideUser?: (login: string) => void;
   showTime?: boolean;
 }) {
   const m = useMessages().chatLog;
   const role = message.author.roles.find(isLabelled);
+  const hideLabel = m.hideUser(message.author.displayName);
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: deleted ? 0.55 : 1, y: 0 }}
+      animate={{ opacity: deleted || filtered ? 0.55 : 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
       className="group flex gap-3 rounded-xl px-3 py-1.5 text-sm transition-colors hover:bg-tile-muted"
     >
@@ -119,7 +127,24 @@ export const ChatLine = memo(function ChatLine({
             <Badge tone="danger">{m.deleted}</Badge>
           </span>
         ) : null}
+        {filtered ? (
+          <span className="ml-2 align-[1px]">
+            <Badge>{m.filtered(m.filteredBy[filtered])}</Badge>
+          </span>
+        ) : null}
       </div>
+      {onHideUser && filtered !== 'user' ? (
+        <Hint label={hideLabel}>
+          <button
+            type="button"
+            aria-label={hideLabel}
+            onClick={() => onHideUser(message.author.login)}
+            className="grid size-6 shrink-0 place-items-center self-start rounded-lg text-ink-faint opacity-0 transition-opacity group-hover:opacity-100 hover:bg-tile hover:text-ink focus-visible:opacity-100 [&>svg]:size-3.5"
+          >
+            <EyeOff />
+          </button>
+        </Hint>
+      ) : null}
     </motion.div>
   );
 });

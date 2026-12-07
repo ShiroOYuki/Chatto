@@ -59,6 +59,7 @@ const api: ChattoApi = {
   setChatPaused: (paused) => ipcRenderer.invoke(IPC.setChatPaused, paused),
   clearChatOnScreen: () => ipcRenderer.invoke(IPC.clearChatOnScreen),
   setShortcut: (action, accelerator) => ipcRenderer.invoke(IPC.setShortcut, action, accelerator),
+  setChatFilter: (filter) => ipcRenderer.invoke(IPC.setChatFilter, filter),
   share: (method, ...args) => ipcRenderer.invoke(IPC.share, method, ...args),
   captureThumbnail: (rect) => ipcRenderer.invoke(IPC.captureThumbnail, rect),
   exportDiagnostics: (options) => ipcRenderer.invoke(IPC.exportDiagnostics, options),
