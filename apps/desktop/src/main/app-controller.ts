@@ -41,6 +41,12 @@ import {
   type ShortcutResult,
 } from '../shared/shortcuts';
 import { OutputFeed } from './output-feed';
+import {
+  chatFilterMatcher,
+  normalizeChatFilter,
+  type ChatFilterSettings,
+  type FilterReason,
+} from '../shared/chatFilter';
 import type { GlobalShortcuts } from './shortcuts';
 import type { ShareClient } from '../shared/share/client';
 import { isRedemption } from '@chatto/chat-ui/events';
@@ -217,6 +223,7 @@ export class AppController {
       openedThemeFiles: this.openedThemeFiles(),
       chatPaused: this.output.paused,
       shortcuts: { bindings: this.#shortcutBindings(), failed: this.shortcuts?.failed ?? [] },
+      chatFilter: settings.chatFilter,
     };
   }
 
@@ -387,8 +394,8 @@ export class AppController {
 
   #checkSilence(message: ChatMessage): void {
     const { silence } = this.settings.get().alerts;
-    const display = this.themeFor('overlay').options;
-    if (!this.#silence.observe(message, Date.now(), silence, display)) return;
+    // Filtered messages (bots, commands) neither break a quiet spell nor trigger the reminder.
+    if (this.#filter(message) || !this.#silence.observe(message, Date.now(), silence)) return;
     if (silence.flash) {
       this.#afterSilence.add(`${message.platform}:${message.id}`);
       if (this.#afterSilence.size > 200) this.#afterSilence.delete(this.#afterSilence.values().next().value!);
@@ -408,6 +415,8 @@ export class AppController {
    */
   route(target: ViewerTarget, event: ChatEvent): Routed {
     const { alerts } = this.settings.get();
+    // The chat filter (#51) holds a message back from every output alike.
+    if (event.type === 'message' && this.#filter(event.message)) return null;
     // The redemption's own chat message (a highlighted message) shows it already; only the control panel lists both.
     if (event.type === 'notice' && event.notice.meta.shownAsMessage === true) return null;
     if (target === 'embed' && event.type === 'notice' && isRedemption(event.notice) && !alerts.redemptions.showInObs) {
@@ -434,6 +443,29 @@ export class AppController {
       }
     }
     return { event };
+  }
+
+  // ---------- chat filter (#51) ----------
+
+  #matcher: { settings: ChatFilterSettings; match: (message: ChatMessage) => FilterReason | null } | null = null;
+
+  /** Why the chat filter holds this message back, or null; built once per filter settings. */
+  #filter(message: ChatMessage): FilterReason | null {
+    const settings = this.settings.get().chatFilter;
+    if (this.#matcher?.settings !== settings) this.#matcher = { settings, match: chatFilterMatcher(settings) };
+    return this.#matcher.match(message);
+  }
+
+  /** For the control panel's log: why a chat message is filtered (only chat messages ever are). */
+  filterReason(event: ChatEvent): FilterReason | undefined {
+    return event.type === 'message' ? (this.#filter(event.message) ?? undefined) : undefined;
+  }
+
+  setChatFilter(filter: Partial<ChatFilterSettings>): void {
+    this.settings.update((draft) => {
+      draft.chatFilter = normalizeChatFilter(filter);
+    });
+    this.#emit();
   }
 
   // ---------- pause, clear and shortcuts (#53) ----------

@@ -69,6 +69,14 @@ export const SETTINGS_POLICY: FieldPolicy<Settings> = {
   // The anonymous download-counting id stays on this computer.
   share: (share) => ({ termsAccepted: share.termsAccepted }),
   shortcuts: 'keep',
+  // Names and words are the user's own; only how many of each.
+  chatFilter: (filter) => ({
+    hiddenUsers: filter.hiddenUsers.length,
+    hiddenPrefixes: filter.hiddenPrefixes.length,
+    keywords: filter.keywords.length,
+    hideLinks: filter.hideLinks,
+    linkExempt: filter.linkExempt,
+  }),
 };
 
 export function applyPolicy<T extends object>(

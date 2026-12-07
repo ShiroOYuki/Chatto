@@ -4,17 +4,15 @@ import {
   type AlertCue,
   type ChatEvent,
   type ChatMessage,
-  type ChatThemeOptions,
   type EventAlertSettings,
   type SilenceAlertSettings,
 } from '@chatto/core';
 import { alertRuleKey, eventKeyOf, findEvent } from '@chatto/chat-ui/events';
-import { isHidden } from '@chatto/chat-ui/feed';
 
 /**
  * Notices the first chat message after a quiet spell. Only plain chat counts:
- * event messages (cheers …), hidden users and command prefixes neither break
- * the silence nor trigger the reminder.
+ * event messages (cheers …) neither break the silence nor trigger the reminder,
+ * and the caller leaves out what the chat filter holds back.
  */
 export class SilenceTracker {
   #lastAt: number | null = null;
@@ -25,8 +23,8 @@ export class SilenceTracker {
   }
 
   /** Records a message and reports whether it broke a quiet spell. */
-  observe(message: ChatMessage, now: number, settings: SilenceAlertSettings, display: ChatThemeOptions): boolean {
-    if (message.eventType || isHidden(message, display)) return false;
+  observe(message: ChatMessage, now: number, settings: SilenceAlertSettings): boolean {
+    if (message.eventType) return false;
     const last = this.#lastAt;
     this.#lastAt = now;
     return settings.enabled && last !== null && now - last >= settings.thresholdSeconds * 1000;

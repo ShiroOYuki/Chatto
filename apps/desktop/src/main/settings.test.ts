@@ -164,3 +164,44 @@ describe('SettingsStore', () => {
     });
   });
 });
+
+describe('chat filter (#51)', () => {
+  const write = (raw: object) => writeFileSync(join(userData.dir, 'settings.json'), JSON.stringify(raw));
+  const custom = (id: string, hiddenUsers: string[], hiddenPrefixes: string[]) => ({
+    id,
+    name: id,
+    options: { messageLifetime: 0, maxMessages: 50, hiddenUsers, hiddenPrefixes },
+  });
+
+  it('starts with the bots and commands every theme used to hide', () => {
+    expect(new SettingsStore().get().chatFilter).toMatchObject({
+      hiddenUsers: ['nightbot', 'streamelements', 'moobot'],
+      hiddenPrefixes: ['!'],
+      keywords: [],
+      hideLinks: false,
+    });
+  });
+
+  it('takes the hidden users and prefixes of the themes in use when upgrading', () => {
+    write({
+      selectedThemes: { overlay: 'mine', embed: 'quiet', alerts: 'mine' },
+      customThemes: [custom('mine', ['mybot'], ['?']), custom('quiet', [], []), custom('unused', ['other'], ['$'])],
+    });
+    expect(new SettingsStore().get().chatFilter).toMatchObject({ hiddenUsers: ['mybot'], hiddenPrefixes: ['?'] });
+  });
+
+  it('keeps a saved filter as it is', () => {
+    write({
+      selectedThemes: { overlay: 'mine', embed: 'mine', alerts: 'mine' },
+      customThemes: [custom('mine', ['mybot'], ['?'])],
+      chatFilter: { hiddenUsers: [], hiddenPrefixes: [], keywords: ['spoiler'], hideLinks: true, linkExempt: [] },
+    });
+    expect(new SettingsStore().get().chatFilter).toEqual({
+      hiddenUsers: [],
+      hiddenPrefixes: [],
+      keywords: ['spoiler'],
+      hideLinks: true,
+      linkExempt: [],
+    });
+  });
+});

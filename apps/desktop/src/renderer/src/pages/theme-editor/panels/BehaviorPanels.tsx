@@ -1,7 +1,6 @@
-import { TagsField } from '../../../components/kit';
-import { FieldRow, NumberField, SelectRow } from '../fields';
+import { NumberField, SelectRow } from '../fields';
 import { useMessages } from '../../../i18n';
-import { animationOptions, BOT_SUGGESTIONS, exitAnimationOptions, PREFIX_SUGGESTIONS } from '../options';
+import { animationOptions, exitAnimationOptions } from '../options';
 import type { PanelProps } from './shared';
 
 export function MotionPanel({ draft, set }: PanelProps) {
@@ -57,24 +56,8 @@ export function BehaviorPanel({ draft, set }: PanelProps) {
         max={200}
         onChange={set('options', 'maxMessages')}
       />
-      <FieldRow label={m.hiddenUsers} hint={m.hiddenUsersHint}>
-        <TagsField
-          value={options.hiddenUsers}
-          onChange={set('options', 'hiddenUsers')}
-          suggestions={BOT_SUGGESTIONS}
-          normalize={(text) => text.trim().toLowerCase().replace(/^@/, '')}
-          placeholder={m.addUser}
-        />
-      </FieldRow>
-      <FieldRow label={m.hiddenPrefixes} hint={m.hiddenPrefixesHint}>
-        <TagsField
-          value={options.hiddenPrefixes}
-          onChange={set('options', 'hiddenPrefixes')}
-          suggestions={PREFIX_SUGGESTIONS}
-          normalize={(text) => text.trim()}
-          placeholder={m.addPrefix}
-        />
-      </FieldRow>
+      {/* Hiding bots and commands moved to the global chat filter (#51); themes keep the old fields unused. */}
+      <p className="text-xs text-ink-faint">{m.filterMoved}</p>
     </>
   );
 }

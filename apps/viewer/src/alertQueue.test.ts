@@ -92,9 +92,9 @@ describe('alert queue', () => {
     });
   });
 
-  it('applies display rules, so hidden users never pop up', () => {
+  it("ignores a theme's old hidden lists: the app's chat filter keeps filtered messages away", () => {
     const cheer = sampleEvent('twitch:cheer') as Extract<ChatEvent, { type: 'message' }>;
-    const hidden = { ...options, hiddenUsers: [cheer.message.author.login] };
-    expect(reduceAlerts(emptyQueue, { type: 'event', event: cheer, cue, options: hidden })).toEqual(emptyQueue);
+    const old = { ...options, hiddenUsers: [cheer.message.author.login] };
+    expect(reduceAlerts(emptyQueue, { type: 'event', event: cheer, cue, options: old }).current).toBeDefined();
   });
 });

@@ -7,7 +7,13 @@ import {
   type ChatTheme,
   type ViewerTarget,
 } from '@chatto/core';
-import { DEFAULT_THEME_ID } from '@chatto/chat-ui/themes';
+import { DEFAULT_THEME_ID, PRESET_THEMES } from '@chatto/chat-ui/themes';
+import {
+  chatFilterFromThemes,
+  defaultChatFilter,
+  normalizeChatFilter,
+  type ChatFilterSettings,
+} from '../shared/chatFilter';
 import type { AppPrefs } from '../shared/ipc';
 import { DEFAULT_OVERLAY_LOOK, normalizeOverlayLook, type OverlayLook } from '../shared/overlayLook';
 import { emptyShortcuts, normalizeShortcuts, type ShortcutBindings } from '../shared/shortcuts';
@@ -72,6 +78,8 @@ export interface Settings {
   share: { clientId: string; termsAccepted: number };
   /** Global shortcuts (#53); none bound by default. */
   shortcuts: ShortcutBindings;
+  /** Which chat messages never reach the overlays and OBS (#51). */
+  chatFilter: ChatFilterSettings;
 }
 
 const defaults = (): Settings => ({
@@ -102,6 +110,7 @@ const defaults = (): Settings => ({
   },
   share: { clientId: randomUUID(), termsAccepted: 0 },
   shortcuts: emptyShortcuts(),
+  chatFilter: defaultChatFilter(),
 });
 
 /** Sharing settings from older versions or hand edits: a missing client id gets a new one. */
@@ -142,6 +151,25 @@ export function customClientId(saved: string | undefined, builtIn = BUILT_IN_CLI
 }
 
 /** JSON settings in the user data folder, written atomically. */
+/**
+ * The global chat filter; settings from before #51 kept hidden users and prefixes in each theme,
+ * so the first time it takes those of the themes the outputs use.
+ */
+export function upgradeChatFilter(raw: Partial<Settings>): ChatFilterSettings {
+  if (raw.chatFilter) return normalizeChatFilter(raw.chatFilter);
+  const selected = {
+    overlay: DEFAULT_THEME_ID,
+    embed: DEFAULT_THEME_ID,
+    alerts: DEFAULT_THEME_ID,
+    ...raw.selectedThemes,
+  };
+  const custom = Array.isArray(raw.customThemes) ? raw.customThemes : [];
+  const inUse = Object.values(selected).map(
+    (id) => [...custom, ...PRESET_THEMES].find((theme) => theme?.id === id) ?? PRESET_THEMES[0]!,
+  );
+  return chatFilterFromThemes(inUse.map((theme) => theme.options ?? {}));
+}
+
 export class SettingsStore {
   readonly path = join(app.getPath('userData'), 'settings.json');
   #data: Settings;
@@ -177,6 +205,7 @@ export class SettingsStore {
         prefs: normalizePrefs(raw.prefs, onboardingBase(raw, base.prefs)),
         share: normalizeShareSettings(raw.share),
         shortcuts: normalizeShortcuts(raw.shortcuts),
+        chatFilter: upgradeChatFilter(raw),
         customThemes: Array.isArray(raw.customThemes) ? raw.customThemes : [],
         themeLibrary: normalizeLibrary(
           raw.themeLibrary,

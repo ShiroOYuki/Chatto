@@ -1,13 +1,16 @@
 import type { UserRole } from '@chatto/core';
-import { ArrowDown, Eraser, Pause, Play, Search, Trophy } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, Eraser, ListFilter, Pause, Play, Search, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { filterRuleCount } from '../../../shared/chatFilter';
 import type { AppState } from '../../../shared/ipc';
 import { ChatLine, NoticeLine, userColor } from '../components/ChatLine';
 import { redemptionColumn, RedemptionsTile } from './RedemptionsTile';
 import { RollingNumber, Stagger } from '../components/motion';
-import { Button, EmptyState, Hint, PageHeader, Segmented, Sparkline, Tile, Toggle } from '../components/kit';
+import { Badge, Button, EmptyState, Hint, PageHeader, Segmented, Sparkline, Tile, Toggle } from '../components/kit';
 import { useMessages } from '../i18n';
 import { useChatLog, useRedemptions } from '../store';
+import { chatFilter } from '../services/chatFilter';
+import { ChatFilterDialog } from './ChatFilterDialog';
 
 type RoleFilter = 'all' | 'moderator' | 'subscriber' | 'vip';
 
@@ -28,6 +31,11 @@ export function ChatPage({ state }: { state: AppState }) {
   const [frozen, setFrozen] = useState(entries);
   const listRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filter = state.chatFilter;
+  const rules = filterRuleCount(filter);
+  // New only when the filter changes, so the memoized chat lines stay put as messages arrive.
+  const hideUser = useCallback((login: string) => chatFilter.hideUser(filter, login), [filter]);
 
   useEffect(() => {
     if (!paused) setFrozen(entries);
@@ -98,6 +106,13 @@ export function ChatPage({ state }: { state: AppState }) {
               <Toggle checked={showDeleted} onChange={setShowDeleted} label={m.showDeleted} />
               {m.deleted}
             </label>
+            <Hint label={m.filter.openWithCount(rules)}>
+              {/* Icon and rule count only: the toolbar is full at 1280 wide. */}
+              <Button size="sm" aria-label={m.filter.openWithCount(rules)} onClick={() => setFilterOpen(true)}>
+                <ListFilter />
+                {rules > 0 ? <Badge>{rules}</Badge> : null}
+              </Button>
+            </Hint>
             <Hint label={paused ? m.resume : m.pause}>
               <Button
                 size="sm"
@@ -133,7 +148,13 @@ export function ChatPage({ state }: { state: AppState }) {
               ) : (
                 visible.map((entry) =>
                   entry.kind === 'message' ? (
-                    <ChatLine key={entry.id} message={entry.message} deleted={entry.deleted} />
+                    <ChatLine
+                      key={entry.id}
+                      message={entry.message}
+                      deleted={entry.deleted}
+                      filtered={entry.filtered}
+                      onHideUser={hideUser}
+                    />
                   ) : (
                     <NoticeLine key={entry.id} notice={entry.notice} members={entry.members} />
                   ),
@@ -184,6 +205,7 @@ export function ChatPage({ state }: { state: AppState }) {
           </Tile>
         </div>
       </Stagger>
+      <ChatFilterDialog open={filterOpen} onOpenChange={setFilterOpen} filter={filter} />
     </div>
   );
 }

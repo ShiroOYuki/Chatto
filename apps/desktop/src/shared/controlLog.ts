@@ -1,4 +1,5 @@
 import type { ChatEvent } from '@chatto/core';
+import type { FilterReason } from './chatFilter';
 import { emptyChatLog, reduceChatLog, type ChatLogState } from './chatLog';
 import { emptyRedemptionLog, reduceRedemptions, type RedemptionLogState } from './redemptionLog';
 
@@ -19,6 +20,8 @@ export interface LoggedChatEvent {
   at: number;
   /** Increases by one per event; 0 means none yet. */
   seq: number;
+  /** A chat message the chat filter held back from the outputs (#51). */
+  filtered?: FilterReason;
 }
 
 export interface ControlLogSnapshot {
@@ -33,11 +36,11 @@ export class ControlLog {
   #chatLog: ChatLogState = emptyChatLog;
   #redemptions: RedemptionLogState = emptyRedemptionLog;
 
-  receive(event: ChatEvent, at: number = Date.now()): LoggedChatEvent {
+  receive(event: ChatEvent, at: number = Date.now(), filtered?: FilterReason): LoggedChatEvent {
     this.#seq += 1;
-    this.#chatLog = reduceChatLog(this.#chatLog, { type: 'event', event, at });
+    this.#chatLog = reduceChatLog(this.#chatLog, { type: 'event', event, at, filtered });
     this.#redemptions = reduceRedemptions(this.#redemptions, { type: 'event', event, at });
-    return { event, at, seq: this.#seq };
+    return { event, at, seq: this.#seq, ...(filtered ? { filtered } : {}) };
   }
 
   /** Empties the chat log (the session stats stay), as the chat page's "clear" does. */
@@ -84,13 +87,13 @@ export type ControlLogViewAction =
   | { type: 'clear-chat' }
   | { type: 'dismiss-redemption'; key: string };
 
-function apply(view: ControlLogView, { event, at, seq }: LoggedChatEvent): ControlLogView {
+function apply(view: ControlLogView, { event, at, seq, filtered }: LoggedChatEvent): ControlLogView {
   // Already in the snapshot, or delivered twice.
   if (seq <= view.seq) return view;
   return {
     ...view,
     seq,
-    chatLog: reduceChatLog(view.chatLog, { type: 'event', event, at }),
+    chatLog: reduceChatLog(view.chatLog, { type: 'event', event, at, filtered }),
     redemptions: reduceRedemptions(view.redemptions, { type: 'event', event, at }),
   };
 }

@@ -18,6 +18,7 @@ import type { OverlayLook } from './overlayLook';
 import type { ControlLogSnapshot, LoggedChatEvent } from './controlLog';
 import type { UpdateNote } from './updateNotes';
 import type { ShortcutAction, ShortcutBindings, ShortcutResult } from './shortcuts';
+import type { ChatFilterSettings } from './chatFilter';
 import type { LibraryOp, ThemeLibrary, TrashEntry } from './themeLibrary';
 
 /** The two desktop windows: the chat overlay and the event alert overlay. */
@@ -192,6 +193,8 @@ export interface AppState {
   chatPaused: boolean;
   /** Global shortcuts and the saved ones another app holds right now (#53). */
   shortcuts: { bindings: ShortcutBindings; failed: ShortcutAction[] };
+  /** Which chat messages never reach the overlays and OBS (#51). */
+  chatFilter: ChatFilterSettings;
 }
 
 /**
@@ -300,6 +303,7 @@ export interface ChattoApi {
   clearChatOnScreen(): Promise<void>;
   /** Binds a global shortcut (an Electron accelerator; empty removes it). */
   setShortcut(action: ShortcutAction, accelerator: string): Promise<ShortcutResult>;
+  setChatFilter(filter: ChatFilterSettings): Promise<void>;
 
   /** Theme sharing (GitHub #4); the account shows in `state.share`. */
   share<K extends ShareMethod>(method: K, ...args: Parameters<ShareApi[K]>): Promise<Awaited<ReturnType<ShareApi[K]>>>;
@@ -381,6 +385,7 @@ export const IPC = {
   setChatPaused: 'outputs:set-paused',
   clearChatOnScreen: 'outputs:clear',
   setShortcut: 'shortcuts:set',
+  setChatFilter: 'chat-filter:set',
   share: 'share:call',
   captureThumbnail: 'share:capture-thumbnail',
   exportDiagnostics: 'diagnostics:export',

@@ -18,20 +18,15 @@ export interface FeedState {
 
 export const emptyFeed: FeedState = { items: [] };
 
-/** Whether a theme's display rules hide this message (bots, command prefixes). */
-export function isHidden(message: ChatMessage, options: ChatThemeOptions): boolean {
-  if (options.hiddenUsers.some((login) => login.toLowerCase() === message.author.login)) return true;
-  return options.hiddenPrefixes.some((prefix) => prefix && message.text.startsWith(prefix));
-}
-
 /**
  * Pure reducer applying one ChatEvent to the visible feed. Moderation events
  * remove messages immediately so deleted content never lingers on stream.
+ * Hiding bots and commands is the desktop app's global chat filter (#51):
+ * filtered messages never reach a viewer, whatever the theme.
  */
 export function reduceFeed(state: FeedState, event: ChatEvent, options: ChatThemeOptions, now = Date.now()): FeedState {
   switch (event.type) {
     case 'message': {
-      if (isHidden(event.message, options)) return state;
       const item: FeedItem = {
         kind: 'message',
         key: `${event.message.platform}:${event.message.id}`,

@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceCodeInfo } from '../shared/ipc';
 import { DEFAULT_OVERLAY_LOOK } from '../shared/overlayLook';
 import { emptyShortcuts } from '../shared/shortcuts';
+import { defaultChatFilter } from '../shared/chatFilter';
 import type { Settings, SettingsStore } from './settings';
 import type { LocalServer } from './server';
 import type { OverlayWindow } from './overlay-window';
@@ -99,6 +100,7 @@ function fakeSettings(initial: Partial<Settings> = {}) {
     },
     share: { clientId: 'client', termsAccepted: 0 },
     shortcuts: emptyShortcuts(),
+    chatFilter: defaultChatFilter(),
     themeLibrary: { folders: [], folderOf: {}, collapsed: [] },
     themeTrash: [],
     ...initial,
@@ -706,6 +708,53 @@ describe('AppController alerts', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('holds filtered chat messages back from every output and marks them for the log (#51)', () => {
+    const { controller } = setup();
+    const bot: ChatEvent = {
+      type: 'message',
+      message: mockMessage({ ...MOCK_USERS[1]!, login: 'nightbot' }, [{ type: 'text', text: 'timer' }]),
+    };
+    const cheer = sampleEvent('twitch:cheer') as Extract<ChatEvent, { type: 'message' }>;
+    const spam: ChatEvent = { ...cheer, message: { ...cheer.message, text: 'Cheer100 buy followers' } };
+    controller.setChatFilter({ ...defaultChatFilter(), keywords: ['followers'] });
+    for (const target of ['overlay', 'embed', 'alerts'] as const) {
+      expect(controller.route(target, bot)).toBeNull();
+      expect(controller.route(target, spam)).toBeNull();
+    }
+    expect(controller.route('embed', say('hi'))).not.toBeNull();
+    expect(controller.filterReason(bot)).toBe('user');
+    expect(controller.filterReason(say('!uptime'))).toBe('prefix');
+    expect(controller.filterReason(spam)).toBe('keyword');
+    expect(controller.filterReason(say('hi'))).toBeUndefined();
+    // Notices always pass, whatever their message says.
+    const resub = sampleEvent('twitch:resub');
+    expect(controller.filterReason(resub)).toBeUndefined();
+    expect(controller.route('embed', resub)).not.toBeNull();
+  });
+
+  it('lets filtered messages neither break a quiet spell nor ring the reminder', async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const { controller, onAlertSound } = setup();
+      await controller.init();
+      latestProvider().emit(connected);
+      vi.setSystemTime(130_000);
+      latestProvider().emit(say('!uptime'));
+      expect(onAlertSound).not.toHaveBeenCalled();
+      latestProvider().emit(say('有人在嗎'));
+      expect(onAlertSound).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves a cleaned chat filter and shows it in the state', () => {
+    const { controller, settings } = setup();
+    controller.setChatFilter({ ...defaultChatFilter(), hiddenUsers: ['@MyBot', 'mybot'] });
+    expect(settings.get().chatFilter.hiddenUsers).toEqual(['mybot']);
+    expect(controller.state().chatFilter.hiddenUsers).toEqual(['mybot']);
   });
 
   it('sends the alert overlay only events that pass their rule, with a cue', () => {

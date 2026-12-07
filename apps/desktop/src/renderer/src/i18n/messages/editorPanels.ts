@@ -170,12 +170,7 @@ export default defineMessages({
       lifetime: '停留時間',
       lifetimeHint: '0 代表一直顯示',
       maxMessages: '最多則數',
-      hiddenUsers: '隱藏的使用者',
-      hiddenUsersHint: '這些帳號的訊息不會顯示',
-      addUser: '新增使用者…',
-      hiddenPrefixes: '隱藏的指令前綴',
-      hiddenPrefixesHint: '以這些字元開頭的訊息不會顯示',
-      addPrefix: '新增前綴…',
+      filterMoved: '隱藏使用者、指令與關鍵字改在聊天室頁的「過濾」設定，所有主題共用',
     },
     css: {
       intro: (blank: boolean): string =>
@@ -399,12 +394,7 @@ export default defineMessages({
       lifetime: 'Message lifetime',
       lifetimeHint: '0 keeps messages shown',
       maxMessages: 'Max messages',
-      hiddenUsers: 'Hidden users',
-      hiddenUsersHint: 'Messages from these accounts are hidden',
-      addUser: 'Add a user…',
-      hiddenPrefixes: 'Hidden command prefixes',
-      hiddenPrefixesHint: 'Messages starting with these characters are hidden',
-      addPrefix: 'Add a prefix…',
+      filterMoved: 'Hidden users, commands and keywords are now set in Filter on the Chat page, for every theme',
     },
     css: {
       intro: (blank: boolean): string =>
@@ -635,12 +625,8 @@ export default defineMessages({
       lifetime: '表示時間',
       lifetimeHint: '0 で表示し続けます',
       maxMessages: '最大表示数',
-      hiddenUsers: '非表示にするユーザー',
-      hiddenUsersHint: 'これらのアカウントのメッセージは表示されません',
-      addUser: 'ユーザーを追加…',
-      hiddenPrefixes: '非表示にするコマンドの接頭辞',
-      hiddenPrefixesHint: 'これらの文字で始まるメッセージは表示されません',
-      addPrefix: '接頭辞を追加…',
+      filterMoved:
+        '非表示にするユーザー、コマンド、キーワードは、チャットページの「フィルター」ですべてのテーマ共通に設定します',
     },
     css: {
       intro: (blank: boolean): string =>

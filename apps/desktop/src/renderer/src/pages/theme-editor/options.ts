@@ -46,14 +46,3 @@ export const roleName = (m: PanelText, key: string): string => m.roleNames[key] 
 
 /** Roles that can be styled, in priority order (later entries win). */
 export const STYLED_ROLES: RoleKey[] = ['viewer', 'broadcaster', 'moderator', 'vip', 'subscriber', 'first-message'];
-
-export const BOT_SUGGESTIONS = [
-  'nightbot',
-  'streamelements',
-  'moobot',
-  'fossabot',
-  'wizebot',
-  'streamlabs',
-  'soundalerts',
-];
-export const PREFIX_SUGGESTIONS = ['!', '?', '~', '$'];
