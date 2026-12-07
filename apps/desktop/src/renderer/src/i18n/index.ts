@@ -14,6 +14,7 @@ import editor from './messages/editor';
 import editorFields from './messages/editorFields';
 import editorPanels from './messages/editorPanels';
 import legal from './messages/legal';
+import mcp from './messages/mcp';
 import outputs from './messages/outputs';
 import overview from './messages/overview';
 import redemptions from './messages/redemptions';
@@ -41,6 +42,7 @@ const NAMESPACES = {
   editorFields,
   editorPanels,
   legal,
+  mcp,
   outputs,
   overview,
   redemptions,

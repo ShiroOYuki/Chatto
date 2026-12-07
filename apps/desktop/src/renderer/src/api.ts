@@ -76,6 +76,7 @@ declare global {
       getState(): AppState;
       /** Themes "saved" as `.chattotheme` packages, in order. */
       exportedPackages(): ChatTheme[];
+      mcpAnswers(): { id: string; approved: boolean; themeIds?: string[] }[];
       playAlertSound(sound: SoundSetting): void;
       /** Simulates saving a theme's CSS file outside Chatto (does not save the theme). */
       changeCssFile(change: CssFileChange): void;
@@ -184,6 +185,8 @@ function createMockApi(): ChattoApi {
     themeEditRequest: params.get('edit') !== null ? { id: 'edit-1', themeId: params.get('edit')! } : null,
     // `?live` acts as if the OBS plugin reported a stream (#49).
     obs: params.has('live') ? { streaming: true, recording: false, virtualcam: false } : null,
+    // `?mcp` turns MCP on with an AI draft; `?mcp=delete` / `?mcp=overwrite` also ask a question (#33).
+    mcp: mockMcp(params.get('mcp')),
   };
   if (params.has('onboarding')) {
     state.auth = { status: 'signed-out' };
@@ -276,6 +279,7 @@ function createMockApi(): ChattoApi {
       setState: set,
       getState: () => state,
       exportedPackages: () => exportedPackages,
+      mcpAnswers: () => mcpAnswers,
       playAlertSound: (sound) => soundListeners.forEach((listener) => listener(sound)),
       changeCssFile: (change) => cssFileListeners.forEach((listener) => listener(change)),
     };
@@ -448,6 +452,26 @@ function createMockApi(): ChattoApi {
     unpinMessage: async () => set({ pin: { ...state.pin, message: null } }),
     setPinSeconds: async (seconds) => set({ pin: { ...state.pin, seconds } }),
     setEmoteServices: async (services) => set({ emotes: { ...state.emotes, services } }),
+    setMcpEnabled: async (enabled) =>
+      set({ mcp: { ...state.mcp, enabled, ...(enabled ? {} : { drafts: [], question: null }) } }),
+    regenerateMcpToken: async () => {
+      mcpToken = mcpToken.startsWith('a') ? 'b'.repeat(64) : 'a'.repeat(64);
+    },
+    getMcpConnection: async () =>
+      state.mcp.enabled
+        ? {
+            url: 'http://127.0.0.1:4820/mcp',
+            token: mcpToken,
+            command: 'C:\\Program Files\\Chatto\\Chatto.exe',
+            args: ['C:\\Program Files\\Chatto\\resources\\resources\\mcp-stdio.cjs'],
+            env: { ELECTRON_RUN_AS_NODE: '1' },
+          }
+        : null,
+    answerMcpQuestion: async (id, approved, themeIds) => {
+      mcpAnswers.push({ id, approved, themeIds });
+      set({ mcp: { ...state.mcp, question: null } });
+    },
+    discardMcpDraft: async (id) => set({ mcp: { ...state.mcp, drafts: state.mcp.drafts.filter((d) => d.id !== id) } }),
     dismissThemeEditRequest: async (id) => {
       if (state.themeEditRequest?.id === id) set({ themeEditRequest: null });
     },
@@ -484,3 +508,38 @@ function pickImageAsDataUrl(): Promise<string | null> {
 
 export const api: ChattoApi = window.chatto ?? createMockApi();
 export const isMockApi = !window.chatto;
+
+let mcpToken = 'a'.repeat(64);
+/** Answers given to MCP questions in the browser preview, for tests. */
+const mcpAnswers: { id: string; approved: boolean; themeIds?: string[] }[] = [];
+
+function mockMcp(mode: string | null): AppState['mcp'] {
+  if (mode === null) return { enabled: false, drafts: [], question: null };
+  const base = PRESET_THEMES[2]!;
+  const draft = {
+    ...base,
+    id: 'draft-theme-1',
+    name: 'Neon bubbles (AI)',
+    builtIn: false,
+    message: { ...base.message, box: { ...base.message.box, background: '#2b1055' } },
+  };
+  const question: AppState['mcp']['question'] =
+    mode === 'delete'
+      ? {
+          id: 'q1',
+          question: {
+            kind: 'delete',
+            themes: [
+              { id: 'custom-game', name: 'Game night', folder: 'Games', usedBy: ['embed'], fromSharing: false },
+              { id: 'custom-loose', name: 'Loose idea', folder: null, usedBy: [], fromSharing: true },
+            ],
+          },
+        }
+      : mode === 'overwrite'
+        ? {
+            id: 'q2',
+            question: { kind: 'overwrite', themeId: 'custom-game', name: 'Game night', before: base, after: draft },
+          }
+        : null;
+  return { enabled: true, drafts: [{ id: 'draft-1', baseThemeId: base.id, theme: draft, updatedAt: 0 }], question };
+}

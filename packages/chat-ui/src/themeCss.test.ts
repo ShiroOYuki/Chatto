@@ -1,7 +1,7 @@
 import type { ChatTheme } from '@chatto/core';
 import { describe, expect, it } from 'vitest';
 import { FONT_STACKS } from './fontStacks';
-import { exitDurationMs, scopeCustomCss, themeToCss } from './themeCss';
+import { balanceCss, exitDurationMs, scopeCustomCss, themeToCss } from './themeCss';
 import {
   BASE_THEME,
   createTheme,
@@ -361,5 +361,23 @@ describe('pinned message (#52)', () => {
     expect(css).toMatch(/\.chatto-pinned \{[^}]*font-size: 1\.25em[^}]*margin: 0 0 auto/);
     const bottom = themeToCss({ ...base, pinned: { ...DEFAULT_PINNED, position: 'bottom', scale: 2 } });
     expect(bottom).toMatch(/\.chatto-pinned \{[^}]*font-size: 2em[^}]*margin: auto 0 0/);
+  });
+});
+
+describe('CSS that tries to leave its chat view', () => {
+  it('balances custom CSS so it cannot close its @scope', () => {
+    const css = scopeCustomCss('} body { color: red } .chatto-author { color: blue', '.s');
+    expect(css).not.toMatch(/\}\s*body/);
+    expect(css.match(/\{/g)!.length).toBe(css.match(/\}/g)!.length);
+    expect(balanceCss('a { content: "}"; } /* } */ b {')).toBe('a { content: "}"; } /* } */ b {}');
+    expect(balanceCss('a { b: "x')).toBe('a { b: "x"}');
+    expect(balanceCss('/* open')).toBe('/* open*/');
+  });
+
+  it('leaves out theme values that would end their rule', () => {
+    const theme = createTheme('t', 'T', { text: { color: 'red } body { background: red' } });
+    const css = themeToCss(theme, '.s');
+    expect(css).not.toContain('body { background');
+    expect(css.match(/\{/g)!.length).toBe(css.match(/\}/g)!.length);
   });
 });

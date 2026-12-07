@@ -79,6 +79,8 @@ export const SETTINGS_POLICY: FieldPolicy<Settings> = {
   }),
   pinSeconds: 'keep',
   emoteServices: 'keep',
+  // The token gives control over themes: never in a diagnostics file.
+  mcp: (mcp) => ({ enabled: mcp.enabled }),
 };
 
 export function applyPolicy<T extends object>(

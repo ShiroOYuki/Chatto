@@ -48,6 +48,7 @@ export function sampleState(patch: Partial<AppState> = {}): AppState {
     emotes: { services: defaultEmoteServices(), counts: {} },
     themeEditRequest: null,
     obs: null,
+    mcp: { enabled: false, drafts: [], question: null },
     ...patch,
   };
 }
@@ -157,6 +158,11 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
     setPinSeconds: resolved(),
     setEmoteServices: resolved(),
     dismissThemeEditRequest: resolved(),
+    setMcpEnabled: resolved(),
+    regenerateMcpToken: resolved(),
+    getMcpConnection: vi.fn(async () => null),
+    answerMcpQuestion: resolved(),
+    discardMcpDraft: resolved(),
     share: vi.fn(async () => ({ ok: false, error: 'unknown' })),
     captureThumbnail: vi.fn(async () => null),
     exportDiagnostics: vi.fn(async () => true),

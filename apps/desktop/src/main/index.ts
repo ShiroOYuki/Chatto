@@ -29,6 +29,8 @@ import { ControlLog } from '../shared/controlLog';
 import { isPinnableMessage, normalizePinSeconds } from './pinboard';
 import { fetchJson, ThirdPartyEmotes } from './emotes';
 import { newControlToken, PLUGIN_API_VERSION, removeServerInfo, writeServerInfo } from './server-info';
+import { handleMcp } from './mcp/http';
+import { mcpConnection, renderThemePreview } from './mcp/electron';
 import { normalizeEmoteServices } from '../shared/thirdPartyEmotes';
 import type { ChatFilterSettings } from '../shared/chatFilter';
 import { SoundPlayer } from './sound-player';
@@ -382,6 +384,20 @@ function registerIpc(controller: AppController, settings: SettingsStore): void {
   ipcMain.handle(IPC.unpinMessage, () => controller.unpinMessage());
   ipcMain.handle(IPC.setPinSeconds, (_e, seconds: unknown) => controller.setPinSeconds(normalizePinSeconds(seconds)));
   ipcMain.handle(IPC.dismissThemeEditRequest, (_e, id: unknown) => controller.dismissThemeEditRequest(String(id)));
+  ipcMain.handle(IPC.setMcpEnabled, (_e, enabled: unknown) => controller.setMcpEnabled(enabled === true));
+  ipcMain.handle(IPC.regenerateMcpToken, () => controller.regenerateMcpToken());
+  ipcMain.handle(IPC.getMcpConnection, () =>
+    mcpConnection(settings.get().mcp, controller.server.port, join(resourcesDir, 'mcp-stdio.cjs')),
+  );
+  ipcMain.handle(IPC.answerMcpQuestion, (_e, id: unknown, approved: unknown, themeIds: unknown) =>
+    controller.answerMcpQuestion(String(id), {
+      approved: approved === true,
+      ...(Array.isArray(themeIds)
+        ? { themeIds: themeIds.filter((item): item is string => typeof item === 'string') }
+        : {}),
+    }),
+  );
+  ipcMain.handle(IPC.discardMcpDraft, (_e, id: unknown) => controller.drafts.discard(String(id)));
   ipcMain.handle(IPC.setEmoteServices, (_e, services: unknown) =>
     controller.setEmoteServices(normalizeEmoteServices(services)),
   );
@@ -541,6 +557,31 @@ async function bootstrap(): Promise<void> {
   // The OBS plugin finds the port and the control API's token here (#48); a new token every launch.
   const controlToken = newControlToken();
   const serverInfoPath = join(app.getPath('userData'), 'server.json');
+  const writeInfo = () => {
+    const { mcp } = settings.get();
+    try {
+      writeServerInfo(serverInfoPath, {
+        app: 'chatto',
+        version: app.getVersion(),
+        port: controller.server.port,
+        token: controlToken,
+        api: PLUGIN_API_VERSION,
+        pid: process.pid,
+        ...(mcp.enabled ? { mcp: { path: '/mcp', token: mcp.token } } : {}),
+      });
+    } catch (error) {
+      logger?.warn('server', 'could not write server.json', error);
+    }
+  };
+  controller.onServerInfoChange = writeInfo;
+  controller.renderPreview = (theme, sample) =>
+    renderThemePreview(controller.server.port, theme, sample, controller.chatLocale());
+  const mcpEndpoint = {
+    enabled: () => settings.get().mcp.enabled,
+    token: () => settings.get().mcp.token,
+    port: () => controller.server.port,
+    host: controller.mcpHost(),
+  };
   controller.showWindow = showMainWindow;
   controller.server = new LocalServer({
     port: settings.get().serverPort,
@@ -555,24 +596,19 @@ async function bootstrap(): Promise<void> {
     pinned: () => controller.pins.message,
     control: controller.control(),
     controlToken,
+    mcp: (request, response) => {
+      handleMcp(request, response, mcpEndpoint).catch((error) => {
+        logger?.warn('mcp', 'request failed', error);
+        if (!response.headersSent) response.writeHead(500).end();
+      });
+    },
     soundsDir: controller.soundsDir,
     assets: controller.assets,
   });
   try {
     await controller.server.start();
     logger.info('server', `local server on port ${settings.get().serverPort}`);
-    try {
-      writeServerInfo(serverInfoPath, {
-        app: 'chatto',
-        version: app.getVersion(),
-        port: controller.server.port,
-        token: controlToken,
-        api: PLUGIN_API_VERSION,
-        pid: process.pid,
-      });
-    } catch (error) {
-      logger.warn('server', 'could not write server.json for the OBS plugin', error);
-    }
+    writeInfo();
     app.on('will-quit', () => removeServerInfo(serverInfoPath));
   } catch (error) {
     logger.error('server', 'local server did not start', error);

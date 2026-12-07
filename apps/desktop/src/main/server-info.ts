@@ -16,6 +16,8 @@ export interface ServerInfo {
   /** Version of the plugin-facing API; 2 adds the control API. */
   api: number;
   pid: number;
+  /** Only while MCP is on (#33): where the stdio bridge sends messages, and its token. */
+  mcp?: { path: string; token: string };
 }
 
 /** The plugin-facing API version reported at `/api/ping` and in `server.json`. */

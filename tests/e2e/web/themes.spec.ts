@@ -157,3 +157,12 @@ test('duplicating a theme in a folder keeps the copy in that folder', async ({ p
     })
     .toBe('folder-talks');
 });
+
+test('the outputs page lists themes by folder (#42)', async ({ panel, page }) => {
+  await panel.open('page=outputs&library');
+  await page.getByRole('combobox').first().click();
+  const list = page.getByRole('listbox');
+  await expect(list.getByText('Games', { exact: true })).toBeVisible();
+  await expect(list.getByText('預設', { exact: true })).toBeVisible();
+  await expect(list.getByRole('option', { name: 'Game night' })).toBeVisible();
+});

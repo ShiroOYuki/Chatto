@@ -57,6 +57,8 @@ With the services turned on in Settings (all on by default), Chatto reads the pu
 | [CodeMirror 6](https://codemirror.net) (`codemirror`, `@codemirror/*`, `@lezer/*`, `style-mod`, `w3c-keyname`, `crelt`)                                              | MIT        |
 | [canvas-confetti](https://github.com/catdad/canvas-confetti)                                                                                                         | ISC        |
 | [Simple Icons](https://simpleicons.org) (Twitch, YouTube and Kick glyphs in `pages/Connections.tsx`; brand marks remain their owners' trademarks)                    | CC0-1.0    |
+| [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) (`@modelcontextprotocol/sdk`, MCP for local AI clients, with its MIT/ISC dependencies)  | MIT        |
+| [Zod](https://zod.dev) (MCP tool inputs)                                                                                                                             | MIT        |
 | [fflate](https://github.com/101arrowz/fflate) (theme packages)                                                                                                       | MIT        |
 | [class-variance-authority](https://cva.style)                                                                                                                        | Apache-2.0 |
 | [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge), [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) | MIT        |

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { ChatHub } from './chat-hub';
-import { LocalServer, type LocalServerOptions } from './server';
+import { isLocalOrigin, LocalServer, type LocalServerOptions } from './server';
 import { ThemeAssets } from './theme-assets';
 
 let server: LocalServer | null = null;
@@ -388,5 +388,30 @@ describe('LocalServer control API for the OBS plugin (#43)', () => {
     expect(hub.backlog()).toEqual([]);
     embed.socket.close();
     overlay.socket.close();
+  });
+});
+
+describe('LocalServer and web pages', () => {
+  it('answers a malformed URL with 400 instead of failing', async () => {
+    const { port } = await startServer();
+    expect((await fetch(`http://127.0.0.1:${port}/%E0%A4%A`)).status).toBe(400);
+  });
+
+  it('lets only local pages open the chat socket', async () => {
+    const { port } = await startServer();
+    const open = (origin?: string) =>
+      new Promise<boolean>((resolve) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, origin ? { origin } : {});
+        socket.on('open', () => {
+          socket.close();
+          resolve(true);
+        });
+        socket.on('error', () => resolve(false));
+      });
+    expect(await open()).toBe(true);
+    expect(await open(`http://127.0.0.1:${port}`)).toBe(true);
+    expect(await open('http://localhost:5174')).toBe(true);
+    expect(await open('https://evil.example')).toBe(false);
+    expect(isLocalOrigin('null')).toBe(false);
   });
 });

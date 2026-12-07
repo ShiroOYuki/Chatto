@@ -7,6 +7,7 @@ import { PageTransition } from './components/motion';
 import { TeaCup } from './components/TeaCup';
 import { TitleBar } from './components/TitleBar';
 import { OpenedThemeDialog } from './components/OpenedThemeDialog';
+import { McpQuestionDialog } from './components/McpQuestionDialog';
 import { UpdateDialog } from './components/UpdateDialog';
 import { Confetti, type ConfettiRef } from './components/ui/confetti';
 import { useMessages } from './i18n';
@@ -171,6 +172,7 @@ function Shell() {
         )}
         <UpdateDialog state={state} />
         <OpenedThemeDialog state={state} />
+        <McpQuestionDialog state={state} />
         <Confetti
           ref={confettiRef}
           manualstart

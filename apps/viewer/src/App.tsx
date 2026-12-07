@@ -2,13 +2,14 @@ import {
   ChatView,
   createSpecimenEvents,
   createSpecimenPinned,
+  eventKeyOf,
   DEFAULT_THEME_ID,
   getPresetTheme,
   PRESET_THEMES,
   startMockStream,
   useChatFeed,
 } from '@chatto/chat-ui';
-import type { ChatMessage, ChatTheme, Locale, ViewerTarget } from '@chatto/core';
+import type { ChatEvent, ChatMessage, ChatTheme, Locale, ViewerTarget } from '@chatto/core';
 import { useEffect, useState } from 'react';
 import { AlertsApp } from './AlertsApp';
 import { connectToApp } from './connection';
@@ -24,6 +25,11 @@ if (target === 'alerts') document.body.dataset.alerts = '';
 const isMock = params.has('mock');
 /** `?specimen` renders the fixed specimen set once, for screenshots and visual tests. */
 const isSpecimen = params.has('specimen');
+/** `?specimen=messages` keeps plain chat messages only (smaller pictures for MCP previews, #33). */
+const specimenEvents = (): ChatEvent[] =>
+  params.get('specimen') === 'messages'
+    ? createSpecimenEvents().filter((event) => event.type === 'message' && !eventKeyOf(event.message))
+    : createSpecimenEvents();
 /** `&pinned` adds a pinned message to the mock or specimen chat (#52). */
 const mockPinned = params.has('pinned') ? createSpecimenPinned() : null;
 const themeFromQuery = params.get('theme');
@@ -50,7 +56,16 @@ function ChatApp() {
   const { push, reset } = feed;
 
   useEffect(() => {
-    if (isSpecimen) return reset(createSpecimenEvents());
+    if (isSpecimen) {
+      // Chatto's MCP preview (#33) draws a theme that is not saved: it hands the theme over here and
+      // waits for the next paint before taking the picture.
+      window.__chattoPreviewTheme = (next) =>
+        new Promise((resolve) => {
+          setTheme(next);
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 150)));
+        });
+      return reset(specimenEvents());
+    }
     if (isMock) return startMockStream(push);
     const wsUrl = params.get('ws') ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     return connectToApp(
@@ -75,4 +90,11 @@ function ChatApp() {
   }, [push, reset]);
 
   return <ChatView theme={theme} items={feed.items} locale={locale} pinned={pinned} />;
+}
+
+declare global {
+  interface Window {
+    /** Specimen pages only: shows this theme, resolving once it is painted (#33). */
+    __chattoPreviewTheme?: (theme: ChatTheme) => Promise<void>;
+  }
 }
