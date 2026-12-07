@@ -64,6 +64,16 @@ function Shell() {
     history.replaceState(null, '', `${location.pathname}?${params}`);
   };
 
+  // The OBS plugin asked to edit a theme (#47): the themes page opens it, in full mode.
+  const editRequest = state?.themeEditRequest?.id;
+  useEffect(() => {
+    if (!editRequest) return;
+    if (state?.prefs.uiMode === 'compact') appPrefs.set({ uiMode: 'full' });
+    setPage('themes');
+    // Only when a new request arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editRequest]);
+
   // Opening the themes or alerts page ticks its step on the getting-started list (#54).
   const loaded = Boolean(state);
   useEffect(() => {

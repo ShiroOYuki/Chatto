@@ -10,11 +10,12 @@ import {
   type ViewerTarget,
 } from '@chatto/core';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ChatHub } from './chat-hub';
 import type { ThemeAssets } from './theme-assets';
+import { PLUGIN_API_VERSION, tokenMatches } from './server-info';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -48,6 +49,33 @@ export interface ThemeSummary {
 
 /** `/api/ping` identifies the server, so the OBS plugin does not mistake another app on the port for Chatto. */
 export const PING_APP = 'chatto';
+
+/** What OBS reports about its outputs (#49). */
+export interface ObsOutputs {
+  streaming: boolean;
+  recording: boolean;
+  virtualcam: boolean;
+}
+
+/**
+ * The control API (#43) for the OBS plugin: `POST /api/control/<action>`. Each call needs the
+ * token from `server.json` and is refused when it comes from a web page (it carries an Origin).
+ */
+export interface ControlApi {
+  /** Sends sample messages to OBS only, for laying out the source (#45). */
+  testMessages(): void;
+  /** #46, like the shortcuts of #53 and #52. */
+  clearChat(): void;
+  setPaused(paused: boolean): void;
+  unpin(): void;
+  /** Brings Chatto up with this theme's editor; empty for the OBS theme (#47). */
+  openTheme(themeId: string): void;
+  /** OBS is streaming or recording (#49). */
+  obsOutputs(outputs: ObsOutputs): void;
+}
+
+/** Largest control request body; the requests are tiny JSON objects. */
+const MAX_CONTROL_BODY = 4096;
 
 /** One connected viewer. */
 interface Client {
@@ -84,6 +112,9 @@ export interface LocalServerOptions {
   assets?: ThemeAssets;
   /** The message pinned to the stream (#52), sent to chat outputs as they connect. */
   pinned?(): ChatMessage | null;
+  /** The control API and its token (#43); without them every control call is refused. */
+  control?: ControlApi;
+  controlToken?: string;
 }
 
 /**
@@ -111,6 +142,10 @@ export class LocalServer {
   async start(): Promise<void> {
     this.#http = createServer((request, response) => {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      if (pathname.startsWith('/api/control/')) {
+        void this.#control(pathname.slice('/api/control/'.length), request, response);
+        return;
+      }
       if (pathname.startsWith('/api/')) {
         this.#api(pathname, request.method ?? 'GET', response);
         return;
@@ -227,9 +262,72 @@ export class LocalServer {
         .end(JSON.stringify(body));
     };
     if (method !== 'GET') return json(405, { error: 'method not allowed' });
-    if (pathname === '/api/ping') return json(200, { app: PING_APP, version: this.options.appVersion ?? '' });
+    if (pathname === '/api/ping') {
+      return json(200, { app: PING_APP, version: this.options.appVersion ?? '', api: PLUGIN_API_VERSION });
+    }
     if (pathname === '/api/themes') return json(200, this.options.themeList?.() ?? []);
     json(404, { error: 'not found' });
+  }
+
+  /** Sends events to the viewers of one target only, outside the feed and its backlog (#45). */
+  sendTo(target: ViewerTarget, events: ChatEvent[]): void {
+    const payloads = events.map((event) => encodeFrame({ v: PROTOCOL_VERSION, type: 'event', event }));
+    for (const [socket, client] of this.#clients) {
+      if (client.target === target) for (const payload of payloads) socket.send(payload);
+    }
+  }
+
+  async #control(action: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const reply = (status: number, body: unknown = { ok: status === 200 }): void => {
+      response
+        .writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify(body));
+    };
+    const { control, controlToken = '' } = this.options;
+    // A web page in any browser could reach 127.0.0.1; only a client that is not a page (the plugin)
+    // and holds the token from server.json gets through.
+    if (request.headers.origin !== undefined) return reply(403, { error: 'forbidden' });
+    if (!control || !tokenMatches(request.headers.authorization, controlToken)) {
+      return reply(401, { error: 'unauthorized' });
+    }
+    if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+    let body: Record<string, unknown> = {};
+    try {
+      body = await readJson(request);
+    } catch {
+      return reply(400, { error: 'bad request' });
+    }
+    switch (action) {
+      case 'test-messages':
+        control.testMessages();
+        return reply(200);
+      case 'clear':
+        control.clearChat();
+        return reply(200);
+      case 'pause':
+        control.setPaused(true);
+        return reply(200);
+      case 'resume':
+        control.setPaused(false);
+        return reply(200);
+      case 'unpin':
+        control.unpin();
+        return reply(200);
+      case 'open-theme': {
+        const themeId = typeof body.themeId === 'string' ? body.themeId.slice(0, 128) : '';
+        control.openTheme(themeId);
+        return reply(200);
+      }
+      case 'obs-outputs':
+        control.obsOutputs({
+          streaming: body.streaming === true,
+          recording: body.recording === true,
+          virtualcam: body.virtualcam === true,
+        });
+        return reply(200);
+      default:
+        return reply(404, { error: 'not found' });
+    }
   }
 
   #route(target: ViewerTarget, event: ChatEvent): Routed {
@@ -263,4 +361,33 @@ export class LocalServer {
     const index = join(root, 'index.html');
     return existsSync(index) ? index : null;
   }
+}
+
+/** A small JSON object body; an empty body reads as `{}`. */
+function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_CONTROL_BODY) {
+        reject(new Error('too large'));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8').trim();
+      if (!text) return resolve({});
+      try {
+        const value = JSON.parse(text) as unknown;
+        if (value && typeof value === 'object' && !Array.isArray(value)) resolve(value as Record<string, unknown>);
+        else reject(new Error('not an object'));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    request.on('error', reject);
+  });
 }

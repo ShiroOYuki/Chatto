@@ -16,6 +16,9 @@ export default defineMessages({
     publish: '投稿到探索',
     deleteTheme: '刪除主題',
     deleteTitle: (name: string) => `刪除「${name}」？`,
+    copyBuiltInTitle: (name: string) => `「${name}」是內建主題`,
+    copyBuiltInDescription:
+      '內建主題不能直接修改。要複製一份來編輯嗎？OBS 的來源仍然使用原本的主題，存檔後再到來源屬性切換',
     deleteDescription:
       '主題會移到垃圾桶，30 天後自動清除，在這之前都能還原。正在使用這個主題的 Overlay、OBS 或事件 Overlay 會改回預設主題。',
     moveToTrash: '移到垃圾桶',
@@ -99,6 +102,9 @@ export default defineMessages({
     publish: 'Publish to Explore',
     deleteTheme: 'Delete theme',
     deleteTitle: (name: string) => `Delete "${name}"?`,
+    copyBuiltInTitle: (name: string) => `“${name}” is a built-in theme`,
+    copyBuiltInDescription:
+      'Built-in themes cannot be changed. Duplicate it to edit? The OBS source keeps the original until you pick the copy in its properties',
     deleteDescription:
       'It moves to the trash and is cleared after 30 days; until then you can restore it. An overlay, OBS source or alert overlay using it switches back to the default theme.',
     moveToTrash: 'Move to trash',
@@ -185,6 +191,9 @@ export default defineMessages({
     publish: '「見つける」に投稿',
     deleteTheme: 'テーマを削除',
     deleteTitle: (name: string) => `「${name}」を削除しますか？`,
+    copyBuiltInTitle: (name: string) => `「${name}」は内蔵テーマです`,
+    copyBuiltInDescription:
+      '内蔵テーマは直接変更できません。コピーして編集しますか？OBS のソースは元のテーマのままなので、保存後にソースのプロパティで切り替えてください',
     deleteDescription:
       'テーマはゴミ箱に移動し、30日後に自動で消去されます。それまでは復元できます。このテーマを使用中のオーバーレイ、OBS、アラートオーバーレイは、デフォルトのテーマに戻ります。',
     moveToTrash: 'ゴミ箱に移動',

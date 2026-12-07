@@ -1,7 +1,7 @@
 import { duplicateTheme, localizeTheme } from '@chatto/chat-ui';
 import { LOCALES, VIEWER_TARGETS, type ChatTheme } from '@chatto/core';
 import { Plus, Trash2, Upload } from 'lucide-react';
-import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AppState } from '../../../../shared/ipc';
 import type { PageId } from '../../components/Sidebar';
 import { useChatLocale, useMessages, useThemeName } from '../../i18n';
@@ -49,6 +49,8 @@ export function ThemesPage({ state, onNavigate }: { state: AppState; onNavigate:
   const [publishMounted, setPublishMounted] = useState(false);
   if (publishing !== null && !publishMounted) setPublishMounted(true);
   const [signingIn, setSigningIn] = useState(false);
+  /** A built-in theme the OBS plugin asked to edit (#47): offered as a copy first. */
+  const [pendingCopy, setPendingCopy] = useState<ChatTheme | null>(null);
   const messages = useMessages();
   const m = messages.themes;
   const themeName = useThemeName();
@@ -111,6 +113,18 @@ export function ThemesPage({ state, onNavigate }: { state: AppState; onNavigate:
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+
+  // The OBS plugin asked to edit a theme (#47): a custom one opens, a built-in one asks to copy it.
+  const request = state.themeEditRequest;
+  useEffect(() => {
+    if (!request) return;
+    const theme = state.themes.find((item) => item.id === request.themeId);
+    if (theme?.builtIn) setPendingCopy(theme);
+    else if (theme) setEditing(theme);
+    themes.dismissEditRequest(request.id);
+    // Only when a new request arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.id]);
 
   useLayoutEffect(() => {
     latest.current = {
@@ -233,6 +247,17 @@ export function ThemesPage({ state, onNavigate }: { state: AppState; onNavigate:
         onConfirm={() => {
           if (pendingDelete) themes.remove(pendingDelete.id);
           setPendingDelete(null);
+        }}
+      />
+      <ConfirmDialog
+        open={pendingCopy !== null}
+        title={pendingCopy ? m.copyBuiltInTitle(themeName(pendingCopy)) : ''}
+        description={m.copyBuiltInDescription}
+        confirmLabel={m.duplicateAndEdit}
+        onCancel={() => setPendingCopy(null)}
+        onConfirm={() => {
+          if (pendingCopy) void duplicate(pendingCopy);
+          setPendingCopy(null);
         }}
       />
       <ConfirmDialog

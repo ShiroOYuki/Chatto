@@ -25,6 +25,8 @@ export const themes = {
   importPackage: (bytes: Uint8Array): Promise<ChatTheme> => api.importThemePackage(bytes),
   /** Done with a theme file opened from Windows (#40), imported or not. */
   dismissOpenedFile: (id: string) => runAction('dismissOpenedThemeFile', api.dismissOpenedThemeFile(id)),
+  /** Done with the theme the OBS plugin asked to edit (#47). */
+  dismissEditRequest: (id: string) => runAction('dismissThemeEditRequest', api.dismissThemeEditRequest(id)),
 };
 
 /** URL of a theme frame image on the desktop app's local server. */

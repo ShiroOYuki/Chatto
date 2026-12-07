@@ -28,6 +28,7 @@ import { isShortcutAction } from '../shared/shortcuts';
 import { ControlLog } from '../shared/controlLog';
 import { isPinnableMessage, normalizePinSeconds } from './pinboard';
 import { fetchJson, ThirdPartyEmotes } from './emotes';
+import { newControlToken, PLUGIN_API_VERSION, removeServerInfo, writeServerInfo } from './server-info';
 import { normalizeEmoteServices } from '../shared/thirdPartyEmotes';
 import type { ChatFilterSettings } from '../shared/chatFilter';
 import { SoundPlayer } from './sound-player';
@@ -380,6 +381,7 @@ function registerIpc(controller: AppController, settings: SettingsStore): void {
   });
   ipcMain.handle(IPC.unpinMessage, () => controller.unpinMessage());
   ipcMain.handle(IPC.setPinSeconds, (_e, seconds: unknown) => controller.setPinSeconds(normalizePinSeconds(seconds)));
+  ipcMain.handle(IPC.dismissThemeEditRequest, (_e, id: unknown) => controller.dismissThemeEditRequest(String(id)));
   ipcMain.handle(IPC.setEmoteServices, (_e, services: unknown) =>
     controller.setEmoteServices(normalizeEmoteServices(services)),
   );
@@ -536,6 +538,10 @@ async function bootstrap(): Promise<void> {
     loopback: openSignInLoopback,
   });
 
+  // The OBS plugin finds the port and the control API's token here (#48); a new token every launch.
+  const controlToken = newControlToken();
+  const serverInfoPath = join(app.getPath('userData'), 'server.json');
+  controller.showWindow = showMainWindow;
   controller.server = new LocalServer({
     port: settings.get().serverPort,
     viewerDir,
@@ -547,12 +553,27 @@ async function bootstrap(): Promise<void> {
     locale: () => controller.chatLocale(),
     route: (target, event) => controller.route(target, event),
     pinned: () => controller.pins.message,
+    control: controller.control(),
+    controlToken,
     soundsDir: controller.soundsDir,
     assets: controller.assets,
   });
   try {
     await controller.server.start();
     logger.info('server', `local server on port ${settings.get().serverPort}`);
+    try {
+      writeServerInfo(serverInfoPath, {
+        app: 'chatto',
+        version: app.getVersion(),
+        port: controller.server.port,
+        token: controlToken,
+        api: PLUGIN_API_VERSION,
+        pid: process.pid,
+      });
+    } catch (error) {
+      logger.warn('server', 'could not write server.json for the OBS plugin', error);
+    }
+    app.on('will-quit', () => removeServerInfo(serverInfoPath));
   } catch (error) {
     logger.error('server', 'local server did not start', error);
     if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;

@@ -64,6 +64,7 @@ const api: ChattoApi = {
   unpinMessage: () => ipcRenderer.invoke(IPC.unpinMessage),
   setPinSeconds: (seconds) => ipcRenderer.invoke(IPC.setPinSeconds, seconds),
   setEmoteServices: (services) => ipcRenderer.invoke(IPC.setEmoteServices, services),
+  dismissThemeEditRequest: (id) => ipcRenderer.invoke(IPC.dismissThemeEditRequest, id),
   share: (method, ...args) => ipcRenderer.invoke(IPC.share, method, ...args),
   captureThumbnail: (rect) => ipcRenderer.invoke(IPC.captureThumbnail, rect),
   exportDiagnostics: (options) => ipcRenderer.invoke(IPC.exportDiagnostics, options),

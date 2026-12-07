@@ -133,6 +133,21 @@ function PausedBadge({ paused }: { paused: boolean }) {
   );
 }
 
+/** What OBS is doing, when the OBS plugin reports it (#49). Only a status; nothing in Chatto changes. */
+function ObsLiveBadge({ obs }: { obs: AppState['obs'] }) {
+  const m = useMessages().shell.titleBar;
+  if (!obs || (!obs.streaming && !obs.recording)) return null;
+  const label = obs.streaming ? m.obsStreaming : m.obsRecording;
+  return (
+    <Hint label={m.obsLiveHint}>
+      <span role="status" className={`${PILL} mr-2 gap-1.5 bg-danger/10 text-danger`}>
+        <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
+        {label}
+      </span>
+    </Hint>
+  );
+}
+
 const OBS_NOTICE_MS = 5000;
 
 /**
@@ -237,6 +252,7 @@ export function TitleBar({ state, title }: { state: AppState; title?: string }) 
       </div>
 
       <div className="ml-auto flex h-full items-center">
+        <ObsLiveBadge obs={state.obs} />
         <PausedBadge paused={state.chatPaused} />
         <UpdateBadge update={state.update} />
         <ObsPluginBadge dismissed={state.prefs.obsPluginPromptDismissed} />
