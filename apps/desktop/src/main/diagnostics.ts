@@ -77,6 +77,7 @@ export const SETTINGS_POLICY: FieldPolicy<Settings> = {
     hideLinks: filter.hideLinks,
     linkExempt: filter.linkExempt,
   }),
+  pinSeconds: 'keep',
 };
 
 export function applyPolicy<T extends object>(

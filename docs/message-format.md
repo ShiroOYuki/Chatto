@@ -119,11 +119,12 @@ provider 把事件的結構化資料整理成平台無關的 `meta` 鍵，事件
 
 - client → server：`{ v, type: 'subscribe', target: 'overlay' | 'embed' | 'alerts', themeId? }`。`themeId`（最長 128 字元）讓這個 viewer 改用指定的主題，embed 頁從 `?theme=<id>` 帶入；id 不存在或主題被刪掉時用該 target 選的主題。
 - server → client：
-  - `hello`：`theme`、`backlog`（最近事件；`alerts` 一律是空的）與 `locale`（聊天室語言，舊版 server 沒有這個欄位）
+  - `hello`：`theme`、`backlog`（最近事件；`alerts` 一律是空的）、`locale`（聊天室語言，舊版 server 沒有這個欄位）與 `pinned`（目前釘選的 `ChatMessage`，沒有釘選或 `alerts` 時省略）
   - `event`：一個 `ChatEvent`；送給 `alerts` 時另有 `alert: { durationMs, sound? }`（`AlertCue`），告訴事件 Overlay 卡片停留多久、播什麼聲音
   - `theme`：主題變更（內建主題的文字已經換成聊天室語言）
   - `locale`：聊天室語言變更（`zh-TW`、`en`、`ja`）
   - `clear`：實況主清空畫面上的聊天（快捷鍵或輸出頁，#53）；聊天室 viewer 清掉目前的訊息，事件 Overlay 不受影響
+  - `pin`：`{ message: ChatMessage | null }`，實況主釘選一則訊息到直播畫面或取消釘選（#52）；只送給 `overlay` 與 `embed`。訊息被刪除、作者被禁言、聊天室被清除或清空畫面時，server 會送 `message: null`
 - 每個 target 收到的事件可能不同，見 `docs/architecture.md` 的「輸出路由」。
 - HTTP `/sounds/<檔名>`：使用者自選的提示音；`/theme-assets/<檔名>`：主題的外框圖片。
 - HTTP `GET /api/ping` → `{ app: 'chatto', version }`；`GET /api/themes` → `[{ id, name }]`（名稱用介面語言）。給 OBS 外掛用，其他方法回 405。
@@ -150,6 +151,8 @@ provider 把事件的結構化資料整理成平台無關的 `meta` 鍵，事件
 同一批贈訂：`community_sub_gift.id` → `meta.groupId`＋`meta.groupLead`；`sub_gift.community_gift_id` → `meta.groupId`；`sub_gift.recipient_user_name` → `meta.recipient`。
 
 ## 變更紀錄
+
+- **v1.9**（2026-12-08）：新增 `pin` frame 與 `hello.pinned`（非破壞性；舊 viewer 忽略未知 frame）。
 
 - **v1.8**（2026-11-09）：新增 `clear` frame（非破壞性）。
 

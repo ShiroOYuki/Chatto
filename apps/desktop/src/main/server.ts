@@ -4,6 +4,7 @@ import {
   PROTOCOL_VERSION,
   type AlertCue,
   type ChatEvent,
+  type ChatMessage,
   type ChatTheme,
   type Locale,
   type ViewerTarget,
@@ -81,6 +82,8 @@ export interface LocalServerOptions {
   soundsDir?: string;
   /** Theme frame images, served at `/theme-assets/<file>` (the viewer's own build uses `/assets/`). */
   assets?: ThemeAssets;
+  /** The message pinned to the stream (#52), sent to chat outputs as they connect. */
+  pinned?(): ChatMessage | null;
 }
 
 /**
@@ -133,6 +136,7 @@ export class LocalServer {
         const frame = decodeClientFrame(String(data));
         if (!frame) return;
         const theme = this.options.themeFor(frame.target, frame.themeId);
+        const pinned = frame.target === 'alerts' ? null : (this.options.pinned?.() ?? null);
         this.#clients.set(socket, {
           target: frame.target,
           // An unknown id is dropped: the viewer follows the target's theme from then on.
@@ -147,6 +151,7 @@ export class LocalServer {
             theme,
             ...(this.options.locale ? { locale: this.options.locale() } : {}),
             backlog: this.#backlogFor(frame.target),
+            ...(pinned ? { pinned } : {}),
           }),
         );
       });
@@ -177,6 +182,12 @@ export class LocalServer {
   broadcastClear(): void {
     const payload = encodeFrame({ v: PROTOCOL_VERSION, type: 'clear' });
     for (const socket of this.#clients.keys()) socket.send(payload);
+  }
+
+  /** Shows a pinned message on the chat outputs (the desktop overlay and OBS), or takes it down (#52). */
+  broadcastPin(message: ChatMessage | null): void {
+    const payload = encodeFrame({ v: PROTOCOL_VERSION, type: 'pin', message });
+    for (const [socket, { target }] of this.#clients) if (target !== 'alerts') socket.send(payload);
   }
 
   /** Tells every viewer the chat language changed. */

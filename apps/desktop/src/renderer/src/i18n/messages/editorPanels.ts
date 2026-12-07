@@ -140,6 +140,13 @@ export default defineMessages({
       reply: '回覆引用',
       showReply: '顯示回覆',
     },
+    pinned: {
+      intro: '實況主在聊天室頁釘選的訊息，放大顯示在桌面 Overlay 與 OBS。訊息本身沿用上面的訊息樣式',
+      position: '位置',
+      positions: { top: '聊天室上方', bottom: '聊天室下方' },
+      scale: '大小（倍）',
+      box: '外框',
+    },
     attention: {
       intro: '聊天室安靜一段時間後的第一則留言。只在桌面 Overlay 顯示，OBS 看不到；多久算安靜在「提醒」頁設定。',
       effect: '效果',
@@ -362,6 +369,14 @@ export default defineMessages({
       weight: 'Weight',
       reply: 'Reply quote',
       showReply: 'Show replies',
+    },
+    pinned: {
+      intro:
+        'A message the streamer pins from the chat page, shown large on the desktop overlay and in OBS. The message keeps the message style above',
+      position: 'Position',
+      positions: { top: 'Above the chat', bottom: 'Below the chat' },
+      scale: 'Size (×)',
+      box: 'Frame',
     },
     attention: {
       intro:
@@ -593,6 +608,14 @@ export default defineMessages({
       weight: '太さ',
       reply: '返信の引用',
       showReply: '返信を表示',
+    },
+    pinned: {
+      intro:
+        '配信者がチャットページで固定したメッセージ。デスクトップオーバーレイと OBS に大きく表示されます。メッセージ自体は上のメッセージスタイルを使います',
+      position: '位置',
+      positions: { top: 'チャットの上', bottom: 'チャットの下' },
+      scale: 'サイズ（倍）',
+      box: '枠',
     },
     attention: {
       intro:

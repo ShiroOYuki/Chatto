@@ -50,11 +50,26 @@ describe('connectToApp', () => {
     socket.serverSend('garbage');
     socket.serverSend({ v: 999, type: 'event', event });
 
-    expect(h.onHello).toHaveBeenCalledWith(theme, [event], 'en');
+    expect(h.onHello).toHaveBeenCalledWith(theme, [event], 'en', undefined);
     expect(h.onLocale).toHaveBeenCalledWith('zh-TW');
     expect(h.onEvent).toHaveBeenCalledTimes(1);
     expect(h.onEvent).toHaveBeenCalledWith(event, undefined);
     expect(h.onTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the pinned message in hello and pin frames (#52)', () => {
+    const h = { ...handlers(), onPin: vi.fn() };
+    connectToApp('ws://x/ws', 'embed', h);
+    const socket = FakeWebSocket.latest();
+    socket.serverOpen();
+    const theme = PRESET_THEMES[0]!;
+    const pinned = { id: 'm1', text: 'hi' };
+    socket.serverSend({ v: PROTOCOL_VERSION, type: 'hello', target: 'embed', theme, backlog: [], pinned });
+    socket.serverSend({ v: PROTOCOL_VERSION, type: 'pin', message: pinned });
+    socket.serverSend({ v: PROTOCOL_VERSION, type: 'pin', message: null });
+    socket.serverSend({ v: PROTOCOL_VERSION, type: 'pin', message: 'nope' });
+    expect(h.onHello).toHaveBeenCalledWith(theme, [], undefined, pinned);
+    expect(h.onPin.mock.calls).toEqual([[pinned], [null]]);
   });
 
   it('passes the alert cue along with events for the alert overlay', () => {

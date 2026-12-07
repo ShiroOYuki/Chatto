@@ -177,6 +177,7 @@ function createMockApi(): ChattoApi {
     chatPaused: false,
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
     chatFilter: defaultChatFilter(),
+    pin: { message: null, seconds: 0 },
   };
   if (params.has('onboarding')) {
     state.auth = { status: 'signed-out' };
@@ -436,6 +437,10 @@ function createMockApi(): ChattoApi {
       return { ok: true };
     },
     setChatFilter: async (filter) => set({ chatFilter: normalizeChatFilter(filter) }),
+    // No timer here: the browser preview keeps a pin until it is taken down.
+    pinMessage: async (message) => set({ pin: { ...state.pin, message } }),
+    unpinMessage: async () => set({ pin: { ...state.pin, message: null } }),
+    setPinSeconds: async (seconds) => set({ pin: { ...state.pin, seconds } }),
     share: (method, ...args) => {
       const call = share[method] as (...params: unknown[]) => unknown;
       return Promise.resolve(call.apply(share, args)) as never;

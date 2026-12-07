@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type ChatEvent } from './message';
+import { SCHEMA_VERSION, type ChatEvent, type ChatMessage } from './message';
 import type { SoundSetting } from './alerts';
 import { isLocale, type Locale } from './i18n';
 import type { ChatTheme } from './theme';
@@ -33,13 +33,17 @@ export type ServerFrame =
       backlog: ChatEvent[];
       /** Language of event texts; older servers leave it out (viewers use the default). */
       locale?: Locale;
+      /** The message pinned to the stream (#52), for the chat outputs; left out when none. */
+      pinned?: ChatMessage;
     }
   | { v: typeof PROTOCOL_VERSION; type: 'event'; event: ChatEvent; alert?: AlertCue }
   | { v: typeof PROTOCOL_VERSION; type: 'theme'; theme: ChatTheme }
   /** The chat language changed. */
   | { v: typeof PROTOCOL_VERSION; type: 'locale'; locale: Locale }
   /** The streamer emptied the chat on screen (a shortcut, #53); the control panel's log keeps it. */
-  | { v: typeof PROTOCOL_VERSION; type: 'clear' };
+  | { v: typeof PROTOCOL_VERSION; type: 'clear' }
+  /** The streamer pinned a message to the stream (#52), or took it down (`null`). Chat outputs only. */
+  | { v: typeof PROTOCOL_VERSION; type: 'pin'; message: ChatMessage | null };
 
 export type ClientFrame = {
   v: typeof PROTOCOL_VERSION;
@@ -65,6 +69,10 @@ export function decodeServerFrame(data: string): ServerFrame | null {
     if (frame?.v !== PROTOCOL_VERSION) return null;
     if (frame.type === 'hello' || frame.type === 'event' || frame.type === 'theme' || frame.type === 'clear') {
       return frame as ServerFrame;
+    }
+    if (frame.type === 'pin') {
+      const { message } = frame as { message?: unknown };
+      return message === null || (typeof message === 'object' && message !== null) ? (frame as ServerFrame) : null;
     }
     if (frame.type === 'locale')
       return isLocale((frame as { locale?: unknown }).locale) ? (frame as ServerFrame) : null;

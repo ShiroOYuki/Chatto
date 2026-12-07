@@ -2,6 +2,7 @@ import {
   decodeServerFrame,
   encodeFrame,
   PROTOCOL_VERSION,
+  type ChatMessage,
   type ChatTheme,
   type ServerFrame,
   type ViewerTarget,
@@ -107,6 +108,22 @@ describe('LocalServer', () => {
     expect(frames[0]?.type).toBe('hello');
     expect(frames[0]?.type === 'hello' && frames[0].backlog).toHaveLength(1);
     expect(frames[1]?.type).toBe('event');
+  });
+
+  it('shows the pinned message to chat outputs on hello and when it changes, never to alerts (#52)', async () => {
+    let pinned: ChatMessage | null = (createMockMessage() as { message: ChatMessage }).message;
+    const { port, server } = await startServer({ pinned: () => pinned });
+    const embed = await subscribe(port, 'embed');
+    const alerts = await subscribe(port, 'alerts');
+    expect(embed.frames[0]?.type === 'hello' && embed.frames[0].pinned?.id).toBe(pinned.id);
+    expect(alerts.frames[0]?.type === 'hello' && alerts.frames[0].pinned).toBeUndefined();
+    pinned = null;
+    server.broadcastPin(null);
+    await vi.waitFor(() => expect(embed.frames.at(-1)).toMatchObject({ type: 'pin', message: null }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(alerts.frames.some((frame) => frame.type === 'pin')).toBe(false);
+    embed.socket.close();
+    alerts.socket.close();
   });
 
   it('serves assets with their content type and falls back to the SPA index', async () => {

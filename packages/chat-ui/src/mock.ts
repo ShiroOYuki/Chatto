@@ -125,3 +125,12 @@ export function createSpecimenEvents(): ChatEvent[] {
     ...allEvents().map((event) => sampleEvent(event.key)),
   ];
 }
+
+/** A message pinned to the stream (#52), for the theme editor and `&pinned` viewers. */
+export function createSpecimenPinned(): ChatMessage {
+  const viewer = MOCK_USERS[3]!;
+  return mockMessage(viewer, [
+    { type: 'text', text: '第一次看實況就遇到抽獎，好幸運 ' },
+    mockEmote('TeaCup', '#C0DD97'),
+  ]);
+}

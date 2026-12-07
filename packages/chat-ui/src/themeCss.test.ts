@@ -2,7 +2,23 @@ import type { ChatTheme } from '@chatto/core';
 import { describe, expect, it } from 'vitest';
 import { FONT_STACKS } from './fontStacks';
 import { exitDurationMs, scopeCustomCss, themeToCss } from './themeCss';
-import { BASE_THEME, createTheme, getPresetTheme, normalizeTheme, PLAIN_PRESET, PRESET_THEMES } from './themes';
+import {
+  BASE_THEME,
+  createTheme,
+  DEFAULT_PINNED,
+  getPresetTheme,
+  normalizeTheme,
+  PLAIN_PRESET,
+  PRESET_THEMES,
+} from './themes';
+
+describe('normalizeTheme pinned (#52)', () => {
+  it('leaves pinned out until a theme has one, and fills and clamps a stored one', () => {
+    expect(normalizeTheme(BASE_THEME).pinned).toBeUndefined();
+    const stored = normalizeTheme({ ...BASE_THEME, pinned: { position: 'middle', scale: 99 } });
+    expect(stored.pinned).toEqual({ position: 'top', scale: 4, box: DEFAULT_PINNED.box });
+  });
+});
 
 describe('theme base', () => {
   it('every styled preset is generated from the same base', () => {
@@ -336,3 +352,15 @@ describe('fonts', () => {
     expect(normalizeTheme(custom).font.family).toBe("'My Font', serif");
   });
 });
+
+describe('pinned message (#52)', () => {
+  it('places the pinned box at its end of the chat, a size up, with the theme default when unset', () => {
+    const base = PRESET_THEMES[0]!;
+    const css = themeToCss(base);
+    expect(base.pinned).toBeUndefined();
+    expect(css).toMatch(/\.chatto-pinned \{[^}]*font-size: 1\.25em[^}]*margin: 0 0 auto/);
+    const bottom = themeToCss({ ...base, pinned: { ...DEFAULT_PINNED, position: 'bottom', scale: 2 } });
+    expect(bottom).toMatch(/\.chatto-pinned \{[^}]*font-size: 2em[^}]*margin: auto 0 0/);
+  });
+});
+
