@@ -42,6 +42,8 @@ import {
 } from '../shared/shortcuts';
 import { OutputFeed } from './output-feed';
 import { Pinboard } from './pinboard';
+import type { ThirdPartyEmotes } from './emotes';
+import { withThirdPartyEmotes, type EmoteServiceSettings } from '../shared/thirdPartyEmotes';
 import {
   chatFilterMatcher,
   normalizeChatFilter,
@@ -130,6 +132,10 @@ export class AppController {
   updateState: () => UpdateState = () => ({ status: 'unsupported' });
   /** Supplied by index.ts: theme files opened from Windows, waiting to be confirmed (#40). */
   openedThemeFiles: () => OpenedThemeFile[] = () => [];
+  /** 7TV, BTTV and FFZ emotes of the connected channel (#50); supplied by index.ts. */
+  emotes?: ThirdPartyEmotes;
+  /** The connected channel's id, for loading its third-party emotes again when services change. */
+  #channelId = '';
   /** System-wide shortcuts; supplied by index.ts (Electron's globalShortcut). */
   shortcuts?: GlobalShortcuts;
 
@@ -233,6 +239,7 @@ export class AppController {
       shortcuts: { bindings: this.#shortcutBindings(), failed: this.shortcuts?.failed ?? [] },
       chatFilter: settings.chatFilter,
       pin: { message: this.pins.message, seconds: settings.pinSeconds },
+      emotes: { services: settings.emoteServices, counts: this.emotes?.counts ?? {} },
     };
   }
 
@@ -380,8 +387,15 @@ export class AppController {
     if (event.type === 'connection') {
       this.#setChannelState(event.state, event.detail);
       // Count the quiet spell from the moment chat opens, so a slow start still reminds.
-      if (event.state === 'connected') this.#silence.reset(Date.now());
+      if (event.state === 'connected') {
+        this.#silence.reset(Date.now());
+        if (event.channelId !== this.#channelId) this.emotes?.clear();
+        this.#channelId = event.channelId;
+        this.#loadEmotes();
+      }
     }
+    // Third-party emotes go in before anything sees the event: the log, the outputs, the filter.
+    if (this.emotes) event = withThirdPartyEmotes(event, this.emotes.table);
     if (event.type === 'message') this.#checkSilence(event.message);
     if (event.type === 'notice') this.#trackGroup(event.notice);
     this.hub.publish(event);
@@ -490,6 +504,24 @@ export class AppController {
     this.output.clear();
     this.server.broadcastClear();
     this.pins.unpin();
+  }
+
+  // ---------- third-party emotes (#50) ----------
+
+  #loadEmotes(): void {
+    if (!this.emotes || !this.#channelId) return;
+    void this.emotes
+      .load(this.#channelId, this.settings.get().emoteServices)
+      .then(() => this.#emit())
+      .catch(() => undefined);
+  }
+
+  setEmoteServices(services: EmoteServiceSettings): void {
+    this.settings.update((draft) => {
+      draft.emoteServices = services;
+    });
+    this.#emit();
+    this.#loadEmotes();
   }
 
   // ---------- pinned message (#52) ----------

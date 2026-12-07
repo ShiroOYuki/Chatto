@@ -15,6 +15,7 @@ import {
   type ChatFilterSettings,
 } from '../shared/chatFilter';
 import { normalizePinSeconds } from './pinboard';
+import { defaultEmoteServices, normalizeEmoteServices, type EmoteServiceSettings } from '../shared/thirdPartyEmotes';
 import type { AppPrefs } from '../shared/ipc';
 import { DEFAULT_OVERLAY_LOOK, normalizeOverlayLook, type OverlayLook } from '../shared/overlayLook';
 import { emptyShortcuts, normalizeShortcuts, type ShortcutBindings } from '../shared/shortcuts';
@@ -83,6 +84,8 @@ export interface Settings {
   chatFilter: ChatFilterSettings;
   /** Seconds a pinned message stays on stream (#52); 0 keeps it until unpinned. */
   pinSeconds: number;
+  /** Third-party emote services to show (#50); all on by default. */
+  emoteServices: EmoteServiceSettings;
 }
 
 const defaults = (): Settings => ({
@@ -115,6 +118,7 @@ const defaults = (): Settings => ({
   shortcuts: emptyShortcuts(),
   chatFilter: defaultChatFilter(),
   pinSeconds: 0,
+  emoteServices: defaultEmoteServices(),
 });
 
 /** Sharing settings from older versions or hand edits: a missing client id gets a new one. */
@@ -211,6 +215,7 @@ export class SettingsStore {
         shortcuts: normalizeShortcuts(raw.shortcuts),
         chatFilter: upgradeChatFilter(raw),
         pinSeconds: normalizePinSeconds(raw.pinSeconds),
+        emoteServices: normalizeEmoteServices(raw.emoteServices),
         customThemes: Array.isArray(raw.customThemes) ? raw.customThemes : [],
         themeLibrary: normalizeLibrary(
           raw.themeLibrary,

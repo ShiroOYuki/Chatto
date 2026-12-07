@@ -33,6 +33,10 @@ The OBS plugin in `obs-plugin/` (shipped as `obs-chatto`) is part of Chatto and 
 | [OBS Studio](https://github.com/obsproject/obs-studio) (libobs)        | The plugin links against libobs and runs inside OBS; not shipped by Chatto | GPL-2.0-or-later |
 | [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate) | CMake build scaffolding in `obs-plugin/cmake/` and `src/plugin-support.*`  | GPL-2.0-or-later |
 
+## Third-party emote services
+
+With the services turned on in Settings (all on by default), Chatto reads the public emote lists of [7TV](https://7tv.app), [BetterTTV](https://betterttv.com) and [FrankerFaceZ](https://www.frankerfacez.com) for the connected channel, keeps them in its user data folder, and shows the emote images from each service's CDN. No emote image is shipped with Chatto or stored by it; the emotes belong to their creators and are served under each service's terms.
+
 ## Libraries
 
 | Library                                                                                                                                                              | License    |

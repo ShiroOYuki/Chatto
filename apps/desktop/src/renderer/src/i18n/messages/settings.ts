@@ -25,6 +25,11 @@ export default defineMessages({
     externalEditor: '外部編輯器',
     externalEditorHint: '留空使用 VSCode。可用 {file}、{folder} 代入路徑。',
     editorCommandLabel: '外部 CSS 編輯器指令',
+    emotes: {
+      title: '第三方表情',
+      hint: '把觀眾打的 7TV、BetterTTV、FrankerFaceZ 表情顯示成圖片。表情清單在連上聊天室時從各服務下載，圖片直接從它們的網站載入',
+      loaded: (count: number) => `這個頻道可用 ${count} 個`,
+    },
     shortcuts: '全域快捷鍵',
     shortcutsHint: '在遊戲裡也能用。預設都沒有設定，避免和遊戲的按鍵衝突',
     shortcutActions: {
@@ -131,6 +136,11 @@ export default defineMessages({
     externalEditor: 'External editor',
     externalEditorHint: 'Leave empty for VSCode. {file} and {folder} stand for the paths.',
     editorCommandLabel: 'External CSS editor command',
+    emotes: {
+      title: 'Third-party emotes',
+      hint: 'Shows 7TV, BetterTTV and FrankerFaceZ emotes as images. The lists download from each service when chat connects; images load from their sites',
+      loaded: (count: number) => `${count} available in this channel`,
+    },
     shortcuts: 'Global shortcuts',
     shortcutsHint: 'They work while you play. None are set by default, so they never clash with a game’s keys',
     shortcutActions: {
@@ -240,6 +250,11 @@ export default defineMessages({
     externalEditor: '外部エディター',
     externalEditorHint: '空欄なら VSCode を使います。{file}、{folder} でパスを指定できます。',
     editorCommandLabel: '外部 CSS エディターのコマンド',
+    emotes: {
+      title: 'サードパーティのスタンプ',
+      hint: '7TV、BetterTTV、FrankerFaceZ のスタンプを画像で表示します。リストはチャット接続時に各サービスから取得し、画像は各サイトから直接読み込みます',
+      loaded: (count: number) => `このチャンネルで ${count} 個使えます`,
+    },
     shortcuts: 'グローバルショートカット',
     shortcutsHint: 'ゲーム中でも使えます。ゲームのキーと競合しないよう、初期状態ではどれも未設定です',
     shortcutActions: {

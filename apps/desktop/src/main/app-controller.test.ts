@@ -102,6 +102,7 @@ function fakeSettings(initial: Partial<Settings> = {}) {
     shortcuts: emptyShortcuts(),
     chatFilter: defaultChatFilter(),
     pinSeconds: 0,
+    emoteServices: { '7tv': true, bttv: true, ffz: true },
     themeLibrary: { folders: [], folderOf: {}, collapsed: [] },
     themeTrash: [],
     ...initial,
@@ -988,5 +989,30 @@ describe('AppController pinned message (#52)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('AppController third-party emotes (#50)', () => {
+  it('loads the channel lists when chat connects and puts emotes into messages before anyone sees them', async () => {
+    const { controller } = setup();
+    const table = new Map([
+      ['KEKW', { id: 'k', name: 'KEKW', source: '7tv', image: { x1: 'https://cdn.7tv.app/emote/k/1x.webp' } }],
+    ]);
+    const emotes = { table, counts: { '7tv': 1 }, load: vi.fn(async () => undefined), clear: vi.fn() };
+    controller.emotes = emotes as never;
+    await controller.init();
+    const provider = created.providers.at(-1)!;
+    provider.emit({ type: 'connection', platform: 'twitch', channelId: '42', state: 'connected' });
+    expect(emotes.load).toHaveBeenCalledWith('42', { '7tv': true, bttv: true, ffz: true });
+
+    const seen: ChatEvent[] = [];
+    controller.hub.subscribe((event) => seen.push(event));
+    provider.emit({ type: 'message', message: mockMessage(MOCK_USERS[1]!, [{ type: 'text', text: 'lol KEKW' }]) });
+    const fragments = seen[0]?.type === 'message' ? seen[0].message.fragments : [];
+    expect(fragments.map((fragment) => fragment.type)).toEqual(['text', 'emote']);
+
+    controller.setEmoteServices({ '7tv': false, bttv: true, ffz: true });
+    expect(controller.state().emotes.services['7tv']).toBe(false);
+    expect(emotes.load).toHaveBeenLastCalledWith('42', { '7tv': false, bttv: true, ffz: true });
   });
 });

@@ -199,6 +199,8 @@ function Fragments({ fragments }: { fragments: MessageFragment[] }) {
       {fragments.map((fragment, index) => {
         switch (fragment.type) {
           case 'text':
+            // The space between an emote and a zero-width emote (#50) would push the overlay off it.
+            if (isOverlayGap(fragments, index)) return null;
             return <span key={index}>{fragment.text}</span>;
           case 'emote':
             return (
@@ -237,6 +239,18 @@ function Fragments({ fragments }: { fragments: MessageFragment[] }) {
         }
       })}
     </>
+  );
+}
+
+/** Whitespace between an emote and the zero-width emote laid over it. */
+function isOverlayGap(fragments: MessageFragment[], index: number): boolean {
+  const before = fragments[index - 1];
+  const after = fragments[index + 1];
+  return (
+    !fragments[index]!.text.trim() &&
+    before?.type === 'emote' &&
+    after?.type === 'emote' &&
+    after.emote.zeroWidth === true
   );
 }
 
