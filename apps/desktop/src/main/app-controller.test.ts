@@ -72,7 +72,7 @@ vi.mock('@chatto/provider-twitch', async (importOriginal) => ({
   },
 }));
 
-const { AppController } = await import('./app-controller');
+const { AppController, OBS_OUTPUTS_STALE_MS } = await import('./app-controller');
 
 function fakeSettings(initial: Partial<Settings> = {}) {
   let data: Settings = {
@@ -1014,5 +1014,57 @@ describe('AppController third-party emotes (#50)', () => {
     controller.setEmoteServices({ '7tv': false, bttv: true, ffz: true });
     expect(controller.state().emotes.services['7tv']).toBe(false);
     expect(emotes.load).toHaveBeenLastCalledWith('42', { '7tv': false, bttv: true, ffz: true });
+  });
+});
+
+describe('AppController OBS plugin control (#43)', () => {
+  it('sends sample messages to OBS only, with fresh ids each time (#45)', () => {
+    const { controller, server } = setup();
+    const sendTo = vi.fn();
+    (server as unknown as { sendTo: typeof sendTo }).sendTo = sendTo;
+    controller.control().testMessages();
+    controller.control().testMessages();
+    const calls = sendTo.mock.calls as [string, ChatEvent[]][];
+    const [target, first] = calls[0]!;
+    const second = calls[1]![1];
+    expect(target).toBe('embed');
+    expect(first.length).toBeGreaterThan(5);
+    const id = (event: ChatEvent) => (event.type === 'message' ? event.message.id : '');
+    expect(id(first[0]!)).not.toBe(id(second[0]!));
+  });
+
+  it('asks the control panel to edit a theme, or the OBS theme, and brings the window up (#47)', () => {
+    const { controller } = setup();
+    const showWindow = vi.fn();
+    controller.showWindow = showWindow;
+    controller.control().openTheme('bubble');
+    const request = controller.state().themeEditRequest!;
+    expect(request.themeId).toBe('bubble');
+    expect(showWindow).toHaveBeenCalled();
+    controller.dismissThemeEditRequest('other');
+    expect(controller.state().themeEditRequest).not.toBeNull();
+    controller.dismissThemeEditRequest(request.id);
+    expect(controller.state().themeEditRequest).toBeNull();
+    controller.control().openTheme('gone');
+    expect(controller.state().themeEditRequest!.themeId).toBe('matcha-glass');
+  });
+
+  it('shows what OBS reports until it stops reporting (#49)', () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, onChange } = setup();
+      controller.control().obsOutputs({ streaming: true, recording: false, virtualcam: false });
+      expect(controller.state().obs).toEqual({ streaming: true, recording: false, virtualcam: false });
+      const changes = onChange.mock.calls.length;
+      vi.advanceTimersByTime(OBS_OUTPUTS_STALE_MS - 1000);
+      controller.control().obsOutputs({ streaming: true, recording: false, virtualcam: false });
+      expect(onChange.mock.calls.length).toBe(changes);
+      vi.advanceTimersByTime(OBS_OUTPUTS_STALE_MS - 1000);
+      expect(controller.state().obs).not.toBeNull();
+      vi.advanceTimersByTime(2000);
+      expect(controller.state().obs).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -213,7 +213,7 @@ describe('LocalServer', () => {
     });
     const ping = await fetch(`http://127.0.0.1:${port}/api/ping`);
     expect(ping.headers.get('content-type')).toContain('application/json');
-    expect(await ping.json()).toEqual({ app: 'chatto', version: '1.2.3' });
+    expect(await ping.json()).toEqual({ app: 'chatto', version: '1.2.3', api: 2 });
     expect(await (await fetch(`http://127.0.0.1:${port}/api/themes`)).json()).toEqual([
       { id: 'washi', name: 'Washi Paper' },
     ]);
@@ -311,5 +311,82 @@ describe('LocalServer', () => {
     expect((await fetch(`http://127.0.0.1:${port}/theme-assets/..%2fsettings.json`)).status).toBe(404);
     // The viewer's own bundle keeps its /assets/ path.
     expect(await (await fetch(`http://127.0.0.1:${port}/assets/app.js`)).text()).toBe('console.log(1)');
+  });
+});
+
+describe('LocalServer control API for the OBS plugin (#43)', () => {
+  const TOKEN = 'a'.repeat(64);
+  const control = () => ({
+    testMessages: vi.fn(),
+    clearChat: vi.fn(),
+    setPaused: vi.fn(),
+    unpin: vi.fn(),
+    openTheme: vi.fn(),
+    obsOutputs: vi.fn(),
+  });
+  const call = (
+    port: number,
+    action: string,
+    init: { token?: string; origin?: string; body?: unknown; method?: string } = {},
+  ) =>
+    fetch(`http://127.0.0.1:${port}/api/control/${action}`, {
+      method: init.method ?? 'POST',
+      headers: {
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+        ...(init.origin ? { Origin: init.origin } : {}),
+        'Content-Type': 'application/json',
+      },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+
+  it('reports the plugin API version at /api/ping', async () => {
+    const { port } = await startServer();
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/ping`)).json()).toMatchObject({ app: 'chatto', api: 2 });
+  });
+
+  it('refuses calls without the token, with a wrong one, or from a web page', async () => {
+    const api = control();
+    const { port } = await startServer({ control: api, controlToken: TOKEN });
+    expect((await call(port, 'clear')).status).toBe(401);
+    expect((await call(port, 'clear', { token: 'b'.repeat(64) })).status).toBe(401);
+    expect((await call(port, 'clear', { token: TOKEN, origin: 'https://evil.example' })).status).toBe(403);
+    expect((await call(port, 'clear', { token: TOKEN, method: 'GET' })).status).toBe(405);
+    expect(api.clearChat).not.toHaveBeenCalled();
+  });
+
+  it('refuses everything when Chatto has no token', async () => {
+    const { port } = await startServer({ control: control() });
+    expect((await call(port, 'clear', { token: '' })).status).toBe(401);
+  });
+
+  it('runs each action with the token', async () => {
+    const api = control();
+    const { port } = await startServer({ control: api, controlToken: TOKEN });
+    for (const action of ['test-messages', 'clear', 'pause', 'resume', 'unpin']) {
+      expect((await call(port, action, { token: TOKEN })).status).toBe(200);
+    }
+    await call(port, 'open-theme', { token: TOKEN, body: { themeId: 'bubble' } });
+    await call(port, 'obs-outputs', { token: TOKEN, body: { streaming: true, recording: 'yes' } });
+    expect(api.testMessages).toHaveBeenCalledOnce();
+    expect(api.clearChat).toHaveBeenCalledOnce();
+    expect(api.setPaused.mock.calls).toEqual([[true], [false]]);
+    expect(api.unpin).toHaveBeenCalledOnce();
+    expect(api.openTheme).toHaveBeenCalledWith('bubble');
+    expect(api.obsOutputs).toHaveBeenCalledWith({ streaming: true, recording: false, virtualcam: false });
+    expect((await call(port, 'nope', { token: TOKEN })).status).toBe(404);
+    expect((await call(port, 'open-theme', { token: TOKEN, body: [1] })).status).toBe(400);
+  });
+
+  it('sends events to one target only, outside the backlog (#45)', async () => {
+    const { port, server, hub } = await startServer();
+    const embed = await subscribe(port, 'embed');
+    const overlay = await subscribe(port, 'overlay');
+    server.sendTo('embed', [createMockMessage()]);
+    await vi.waitFor(() => expect(embed.frames.some((frame) => frame.type === 'event')).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(overlay.frames.some((frame) => frame.type === 'event')).toBe(false);
+    expect(hub.backlog()).toEqual([]);
+    embed.socket.close();
+    overlay.socket.close();
   });
 });

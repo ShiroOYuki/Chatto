@@ -42,6 +42,7 @@ import {
 } from '../shared/shortcuts';
 import { OutputFeed } from './output-feed';
 import { Pinboard } from './pinboard';
+import type { ControlApi, ObsOutputs } from './server';
 import type { ThirdPartyEmotes } from './emotes';
 import { withThirdPartyEmotes, type EmoteServiceSettings } from '../shared/thirdPartyEmotes';
 import {
@@ -53,6 +54,7 @@ import {
 import type { GlobalShortcuts } from './shortcuts';
 import type { ShareClient } from '../shared/share/client';
 import { isRedemption } from '@chatto/chat-ui/events';
+import { createSpecimenEvents } from '@chatto/chat-ui/mock';
 import { alertCue, markAfterSilence, SilenceTracker } from './alerts';
 import { ChatHub } from './chat-hub';
 import type { CssFiles } from './css-files';
@@ -136,6 +138,13 @@ export class AppController {
   emotes?: ThirdPartyEmotes;
   /** The connected channel's id, for loading its third-party emotes again when services change. */
   #channelId = '';
+  /** Brings the main window up (the OBS plugin's "edit this theme", #47); supplied by index.ts. */
+  showWindow: () => void = () => undefined;
+  /** Theme the OBS plugin asked to edit, until the control panel takes it (#47). */
+  #themeEditRequest: { id: string; themeId: string } | null = null;
+  /** What OBS last reported about its outputs, while it keeps reporting (#49). */
+  #obsOutputs: ObsOutputs | null = null;
+  #obsOutputsTimer: ReturnType<typeof setTimeout> | null = null;
   /** System-wide shortcuts; supplied by index.ts (Electron's globalShortcut). */
   shortcuts?: GlobalShortcuts;
 
@@ -240,6 +249,8 @@ export class AppController {
       chatFilter: settings.chatFilter,
       pin: { message: this.pins.message, seconds: settings.pinSeconds },
       emotes: { services: settings.emoteServices, counts: this.emotes?.counts ?? {} },
+      themeEditRequest: this.#themeEditRequest,
+      obs: this.#obsOutputs,
     };
   }
 
@@ -504,6 +515,61 @@ export class AppController {
     this.output.clear();
     this.server.broadcastClear();
     this.pins.unpin();
+  }
+
+  // ---------- OBS plugin control API (#43) ----------
+
+  /** What the OBS plugin can do with the token in server.json; see `ControlApi` in server.ts. */
+  control(): ControlApi {
+    return {
+      testMessages: () => this.server.sendTo('embed', testMessages()),
+      clearChat: () => this.clearChatOnScreen(),
+      setPaused: (paused) => this.setChatPaused(paused),
+      unpin: () => this.unpinMessage(),
+      openTheme: (themeId) => this.requestThemeEdit(themeId),
+      obsOutputs: (outputs) => this.setObsOutputs(outputs),
+    };
+  }
+
+  /** Opens the editor of a theme, or of the OBS theme for an empty id, in the control panel (#47). */
+  requestThemeEdit(themeId: string): void {
+    const themes = this.themes();
+    const theme =
+      themes.find((item) => item.id === themeId) ??
+      themes.find((item) => item.id === this.settings.get().selectedThemes.embed) ??
+      PRESET_THEMES[0]!;
+    this.#themeEditRequest = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      themeId: theme.id,
+    };
+    this.showWindow();
+    this.#emit();
+  }
+
+  /** The control panel opened (or declined) the requested editor. */
+  dismissThemeEditRequest(id: string): void {
+    if (this.#themeEditRequest?.id !== id) return;
+    this.#themeEditRequest = null;
+    this.#emit();
+  }
+
+  /** OBS reports every few seconds; without a report for a while, it is treated as closed. */
+  setObsOutputs(outputs: ObsOutputs): void {
+    if (this.#obsOutputsTimer) clearTimeout(this.#obsOutputsTimer);
+    this.#obsOutputsTimer = setTimeout(() => {
+      this.#obsOutputs = null;
+      this.#obsOutputsTimer = null;
+      this.#emit();
+    }, OBS_OUTPUTS_STALE_MS);
+    const before = this.#obsOutputs;
+    this.#obsOutputs = outputs;
+    if (
+      before?.streaming !== outputs.streaming ||
+      before?.recording !== outputs.recording ||
+      before?.virtualcam !== outputs.virtualcam
+    ) {
+      this.#emit();
+    }
   }
 
   // ---------- third-party emotes (#50) ----------
@@ -857,4 +923,21 @@ export class AppController {
       draft.themeTrash = kept;
     });
   }
+}
+
+/** OBS reports its outputs every few seconds; this long without a report means it closed (#49). */
+export const OBS_OUTPUTS_STALE_MS = 15_000;
+
+let testBatch = 0;
+
+/** The specimen set with fresh ids, so a second batch is not mistaken for the first (#45). */
+function testMessages(): ChatEvent[] {
+  const batch = ++testBatch;
+  return createSpecimenEvents().map((event): ChatEvent => {
+    if (event.type === 'message')
+      return { ...event, message: { ...event.message, id: `test-${batch}-${event.message.id}` } };
+    if (event.type === 'notice')
+      return { ...event, notice: { ...event.notice, id: `test-${batch}-${event.notice.id}` } };
+    return event;
+  });
 }

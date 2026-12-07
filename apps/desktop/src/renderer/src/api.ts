@@ -180,6 +180,10 @@ function createMockApi(): ChattoApi {
     chatFilter: defaultChatFilter(),
     pin: { message: null, seconds: 0 },
     emotes: { services: defaultEmoteServices(), counts: { '7tv': 128, bttv: 42, ffz: 7 } },
+    // `?edit=<theme id>` acts as if the OBS plugin asked to edit that theme (#47).
+    themeEditRequest: params.get('edit') !== null ? { id: 'edit-1', themeId: params.get('edit')! } : null,
+    // `?live` acts as if the OBS plugin reported a stream (#49).
+    obs: params.has('live') ? { streaming: true, recording: false, virtualcam: false } : null,
   };
   if (params.has('onboarding')) {
     state.auth = { status: 'signed-out' };
@@ -444,6 +448,9 @@ function createMockApi(): ChattoApi {
     unpinMessage: async () => set({ pin: { ...state.pin, message: null } }),
     setPinSeconds: async (seconds) => set({ pin: { ...state.pin, seconds } }),
     setEmoteServices: async (services) => set({ emotes: { ...state.emotes, services } }),
+    dismissThemeEditRequest: async (id) => {
+      if (state.themeEditRequest?.id === id) set({ themeEditRequest: null });
+    },
     share: (method, ...args) => {
       const call = share[method] as (...params: unknown[]) => unknown;
       return Promise.resolve(call.apply(share, args)) as never;

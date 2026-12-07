@@ -7,6 +7,7 @@
 #include "chatto-source.hpp"
 
 #include "chatto-client.hpp"
+#include "chatto-logic.hpp"
 #include "chatto-watcher.hpp"
 
 #include <obs-module.h>
@@ -31,11 +32,16 @@ struct ChattoSource {
 
 	std::mutex mutex;
 	std::string theme;
+	/** Follow the port in Chatto's server.json (#48), or use `manual_port`. */
+	bool auto_port = true;
+	int manual_port = kDefaultPort;
+	/** The port in use now, watched by the Watcher. */
 	int port = kDefaultPort;
 	int width = kDefaultWidth;
 	int height = kDefaultHeight;
-	/** What the browser shows now: the chat (true) or the waiting page (false); empty before the first load. */
-	std::optional<bool> showing_chat;
+	WaitingMode waiting = WaitingMode::Auto;
+	/** What the browser shows now; empty before the first load. */
+	std::optional<View> view;
 };
 
 std::string waiting_page()
@@ -47,19 +53,21 @@ std::string waiting_page()
 }
 
 /** Settings for the inner browser source. Caller holds the mutex. */
-obs_data_t *browser_settings(const ChattoSource &source, bool chat)
+obs_data_t *browser_settings(const ChattoSource &source, View view)
 {
 	obs_data_t *settings = obs_data_create();
-	obs_data_set_bool(settings, "is_local_file", !chat);
-	if (chat)
+	obs_data_set_bool(settings, "is_local_file", view == View::Waiting);
+	if (view == View::Chat)
 		obs_data_set_string(settings, "url", embed_url(source.port, source.theme).c_str());
-	else
+	else if (view == View::Waiting)
 		obs_data_set_string(settings, "local_file", waiting_page().c_str());
+	else
+		obs_data_set_string(settings, "url", "about:blank");
 	obs_data_set_int(settings, "width", source.width);
 	obs_data_set_int(settings, "height", source.height);
-	// The chat page is transparent; the waiting page paints its own background, which obs-browser's
-	// default CSS (a transparent body) would otherwise cover up.
-	obs_data_set_string(settings, "css", chat ? kTransparentCss : "");
+	// The chat page (and the blank one) are transparent; the waiting page paints its own background,
+	// which obs-browser's default CSS (a transparent body) would otherwise cover up.
+	obs_data_set_string(settings, "css", view == View::Waiting ? "" : kTransparentCss);
 	obs_data_set_bool(settings, "reroute_audio", false);
 	obs_data_set_bool(settings, "shutdown", false);
 	obs_data_set_bool(settings, "restart_when_active", false);
@@ -68,23 +76,50 @@ obs_data_t *browser_settings(const ChattoSource &source, bool chat)
 	return settings;
 }
 
-/** Points the browser at the chat or the waiting page. Caller holds the mutex. */
-void show(ChattoSource &source, bool chat, bool force)
+/** Points the browser at the chat, the waiting page or nothing. Caller holds the mutex. */
+void show(ChattoSource &source, View view, bool force)
 {
-	if (!source.browser || (!force && source.showing_chat == chat))
+	if (!source.browser || (!force && source.view == view))
 		return;
-	source.showing_chat = chat;
-	obs_data_t *settings = browser_settings(source, chat);
+	source.view = view;
+	obs_data_t *settings = browser_settings(source, view);
 	obs_source_update(source.browser, settings);
 	obs_data_release(settings);
+}
+
+View current_view(const ChattoSource &source)
+{
+	return choose_view(Watcher::instance().connected(source.port), source.waiting,
+			   Watcher::instance().outputs().any());
+}
+
+int current_port(const ChattoSource &source)
+{
+	return resolve_port(source.auto_port, source.manual_port, Watcher::instance().server_info().port,
+			    kDefaultPort);
+}
+
+/** Moves the source to another port, keeping the Watcher's counts right. Caller holds the mutex. */
+bool move_to(ChattoSource &source, int port)
+{
+	if (port == source.port)
+		return false;
+	Watcher::instance().watch(port);
+	Watcher::instance().unwatch(source.port);
+	source.port = port;
+	return true;
 }
 
 void read_settings(ChattoSource &source, obs_data_t *settings)
 {
 	source.theme = obs_data_get_string(settings, "theme");
-	source.port = static_cast<int>(obs_data_get_int(settings, "port"));
+	source.auto_port = automatic_port(obs_data_has_user_value(settings, "auto_port"),
+					  obs_data_get_bool(settings, "auto_port"),
+					  obs_data_has_user_value(settings, "port"));
+	source.manual_port = static_cast<int>(obs_data_get_int(settings, "port"));
 	source.width = static_cast<int>(obs_data_get_int(settings, "width"));
 	source.height = static_cast<int>(obs_data_get_int(settings, "height"));
+	source.waiting = parse_waiting_mode(obs_data_get_string(settings, "waiting"));
 }
 
 // ---------- properties ----------
@@ -108,48 +143,96 @@ bool fill_themes(obs_property_t *list, const std::string &current, int port)
 	return themes.has_value();
 }
 
-void describe_status(obs_property_t *status, bool connected)
+/**
+ * The status line, and which control buttons work: they need a Chatto with the control API
+ * (#43) that wrote its token, on the port this source uses.
+ */
+void describe_status(obs_properties_t *props, int port)
 {
-	obs_property_set_description(status, obs_module_text(connected ? "Status.Connected" : "Status.Waiting"));
-	obs_property_text_set_info_type(status, connected ? OBS_TEXT_INFO_NORMAL : OBS_TEXT_INFO_WARNING);
+	const std::optional<int> api = ping(port);
+	const ServerInfo info = read_server_info().value_or(ServerInfo{});
+	const bool controllable = api && *api >= kControlApi && info.port == port && !info.token.empty();
+	obs_property_t *status = obs_properties_get(props, "status");
+	const char *text = !api ? "Status.Waiting" : controllable ? "Status.Connected" : "Status.Outdated";
+	obs_property_set_description(status, obs_module_text(text));
+	obs_property_text_set_info_type(status, api && controllable ? OBS_TEXT_INFO_NORMAL : OBS_TEXT_INFO_WARNING);
+	obs_property_set_enabled(obs_properties_get(props, "test"), controllable);
+	obs_property_set_enabled(obs_properties_get(props, "edit_theme"), controllable);
+	// Test messages show on stream too while OBS is live (#45): say so rather than block it.
+	obs_property_set_visible(obs_properties_get(props, "test_live"), controllable && Watcher::instance().outputs().any());
+}
+
+struct Snapshot {
+	std::string theme;
+	int port;
+};
+
+Snapshot snapshot(void *data)
+{
+	auto *source = static_cast<ChattoSource *>(data);
+	std::lock_guard lock(source->mutex);
+	return {source->theme, source->port};
 }
 
 bool refresh_clicked(obs_properties_t *props, obs_property_t *, void *data)
 {
-	auto *source = static_cast<ChattoSource *>(data);
-	std::string theme;
-	int port;
-	{
-		std::lock_guard lock(source->mutex);
-		theme = source->theme;
-		port = source->port;
-	}
-	const bool connected = fill_themes(obs_properties_get(props, "theme"), theme, port);
-	describe_status(obs_properties_get(props, "status"), connected);
+	const Snapshot now = snapshot(data);
+	fill_themes(obs_properties_get(props, "theme"), now.theme, now.port);
+	describe_status(props, now.port);
+	return true;
+}
+
+bool test_clicked(obs_properties_t *, obs_property_t *, void *)
+{
+	Watcher::instance().send("test-messages");
+	return false;
+}
+
+bool edit_theme_clicked(obs_properties_t *, obs_property_t *, void *data)
+{
+	Watcher::instance().send("open-theme", "{\"themeId\":" + json_string(snapshot(data).theme) + "}");
+	return false;
+}
+
+/** The port field only matters while the automatic port is off. */
+bool auto_port_modified(obs_properties_t *props, obs_property_t *, obs_data_t *settings)
+{
+	obs_property_set_visible(obs_properties_get(props, "port"), !obs_data_get_bool(settings, "auto_port"));
 	return true;
 }
 
 obs_properties_t *get_properties(void *data)
 {
-	auto *source = static_cast<ChattoSource *>(data);
-	std::string theme;
-	int port = kDefaultPort;
-	if (source) {
-		std::lock_guard lock(source->mutex);
-		theme = source->theme;
-		port = source->port;
-	}
+	Snapshot now{"", kDefaultPort};
+	if (data)
+		now = snapshot(data);
 
 	obs_properties_t *props = obs_properties_create();
-	obs_property_t *status = obs_properties_add_text(props, "status", "", OBS_TEXT_INFO);
+	obs_properties_add_text(props, "status", "", OBS_TEXT_INFO);
+	obs_property_t *live = obs_properties_add_text(props, "test_live", obs_module_text("Test.Live"), OBS_TEXT_INFO);
+	obs_property_text_set_info_type(live, OBS_TEXT_INFO_WARNING);
 	obs_property_t *list = obs_properties_add_list(props, "theme", obs_module_text("Theme"), OBS_COMBO_TYPE_LIST,
 						      OBS_COMBO_FORMAT_STRING);
-	describe_status(status, fill_themes(list, theme, port));
+	fill_themes(list, now.theme, now.port);
 	obs_properties_add_button(props, "refresh", obs_module_text("Theme.Refresh"), refresh_clicked);
+	obs_property_t *edit = obs_properties_add_button(props, "edit_theme", obs_module_text("EditTheme"), edit_theme_clicked);
+	obs_property_set_long_description(edit, obs_module_text("EditTheme.Hint"));
+	obs_property_t *test = obs_properties_add_button(props, "test", obs_module_text("Test"), test_clicked);
+	obs_property_set_long_description(test, obs_module_text("Test.Hint"));
 	obs_properties_add_int(props, "width", obs_module_text("Width"), 100, 3840, 1);
 	obs_properties_add_int(props, "height", obs_module_text("Height"), 100, 3840, 1);
+	obs_property_t *waiting = obs_properties_add_list(props, "waiting", obs_module_text("Waiting"),
+							  OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(waiting, obs_module_text("Waiting.Auto"), "auto");
+	obs_property_list_add_string(waiting, obs_module_text("Waiting.Always"), "always");
+	obs_property_list_add_string(waiting, obs_module_text("Waiting.Never"), "never");
+	obs_property_set_long_description(waiting, obs_module_text("Waiting.Hint"));
+	obs_property_t *auto_port = obs_properties_add_bool(props, "auto_port", obs_module_text("AutoPort"));
+	obs_property_set_long_description(auto_port, obs_module_text("AutoPort.Hint"));
+	obs_property_set_modified_callback(auto_port, auto_port_modified);
 	obs_property_t *port_field = obs_properties_add_int(props, "port", obs_module_text("Port"), 1024, 65535, 1);
 	obs_property_set_long_description(port_field, obs_module_text("Port.Hint"));
+	describe_status(props, now.port);
 	return props;
 }
 
@@ -163,9 +246,11 @@ const char *get_name(void *)
 void get_defaults(obs_data_t *settings)
 {
 	obs_data_set_default_string(settings, "theme", "");
+	obs_data_set_default_bool(settings, "auto_port", true);
 	obs_data_set_default_int(settings, "port", kDefaultPort);
 	obs_data_set_default_int(settings, "width", kDefaultWidth);
 	obs_data_set_default_int(settings, "height", kDefaultHeight);
+	obs_data_set_default_string(settings, "waiting", "auto");
 }
 
 void *create(obs_data_t *settings, obs_source_t *self)
@@ -173,15 +258,19 @@ void *create(obs_data_t *settings, obs_source_t *self)
 	auto *source = new ChattoSource();
 	source->self = self;
 	read_settings(*source, settings);
+	// A scene saved before the automatic port, with a port typed in, keeps that port (#48).
+	if (!obs_data_has_user_value(settings, "auto_port"))
+		obs_data_set_bool(settings, "auto_port", source->auto_port);
+	source->port = current_port(*source);
 	Watcher::instance().watch(source->port);
 
 	std::lock_guard lock(source->mutex);
-	const bool chat = Watcher::instance().connected(source->port);
-	obs_data_t *browser = browser_settings(*source, chat);
+	const View view = current_view(*source);
+	obs_data_t *browser = browser_settings(*source, view);
 	source->browser = obs_source_create_private("browser_source", "Chatto Chat (browser)", browser);
 	obs_data_release(browser);
 	if (source->browser)
-		source->showing_chat = chat;
+		source->view = view;
 	else
 		obs_log(LOG_WARNING, "obs-browser is not available; the Chatto source stays empty");
 	return source;
@@ -199,21 +288,18 @@ void update(void *data, obs_data_t *settings)
 {
 	auto *source = static_cast<ChattoSource *>(data);
 	std::lock_guard lock(source->mutex);
-	const int old_port = source->port;
 	read_settings(*source, settings);
-	if (source->port != old_port) {
-		Watcher::instance().watch(source->port);
-		Watcher::instance().unwatch(old_port);
-	}
-	show(*source, Watcher::instance().connected(source->port), true);
+	move_to(*source, current_port(*source));
+	show(*source, current_view(*source), true);
 }
 
-/** Switches between the chat and the waiting page as Chatto starts and quits. */
+/** Follows Chatto starting, quitting and changing port, and OBS's outputs (#44). */
 void video_tick(void *data, float)
 {
 	auto *source = static_cast<ChattoSource *>(data);
 	std::lock_guard lock(source->mutex);
-	show(*source, Watcher::instance().connected(source->port), false);
+	const bool moved = move_to(*source, current_port(*source));
+	show(*source, current_view(*source), moved);
 }
 
 void video_render(void *data, gs_effect_t *)

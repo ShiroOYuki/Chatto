@@ -16,8 +16,11 @@
 - **ChatHub** 是唯一的事件匯流點，保留最近 50 則，讓新開的 viewer 不會空白。刪除與清除事件也會同步修正 backlog。
 - **LocalServer** 是只綁 `127.0.0.1` 的 HTTP 加 WebSocket 伺服器：HTTP 提供 viewer 靜態檔，`/ws` 推送事件與主題。
   - 每個 viewer 訂閱時可以帶 `themeId`（embed 頁的 `?theme=<id>`），改用那個主題；id 不存在或主題被刪掉時，改回該 target 選的主題。主題選擇、儲存、刪除與聊天室語言變更都呼叫 `refreshThemes()`：重新算出每個 viewer 該用的主題，只重送有變的。
-  - `GET /api/ping`（`{ app: 'chatto', version }`）與 `GET /api/themes`（`[{ id, name }]`，介面語言）給 OBS 外掛用，不含 token 或聊天內容。
+  - `GET /api/ping`（`{ app: 'chatto', version, api }`，`api` 是給外掛的 API 版本，2 起有控制 API；舊版沒有這個欄位）與 `GET /api/themes`（`[{ id, name }]`，介面語言）給 OBS 外掛用，不含 token 或聊天內容。
+  - **控制 API**（#43，`POST /api/control/<動作>`）：`test-messages`（只送一批範例到 embed，不進 backlog，#45）、`clear`／`pause`／`resume`／`unpin`（同 #53、#52 的快捷鍵，桌面 Overlay 與 OBS 一起，#46）、`open-theme`（`{ themeId }`，叫出主視窗並打開主題編輯器；空字串＝OBS 主題；內建主題先問要不要複製，#47）、`obs-outputs`（`{ streaming, recording, virtualcam }`，#49）。每次呼叫都要 `Authorization: Bearer <token>`，而且**帶 Origin 標頭的請求一律拒絕**（瀏覽器裡的網頁也能連 127.0.0.1，只有不是網頁、又讀得到 token 的程式能用）。token 每次啟動重新產生，和連接埠、版本、`api` 一起寫在 userData 的 `server.json`（`main/server-info.ts`，#48），結束時刪掉。
+  - **OBS 狀態**（#49）：外掛每 3 秒回報一次輸出狀態，超過 15 秒沒回報就當作 OBS 關了（`AppState.obs` 變回 null）。控制台標題列在直播或錄影時顯示「OBS 直播中／錄影中」，只是狀態，Chatto 不會因此自動做任何事（不綁定直播軟體）。
 - **OBS 外掛**（`obs-plugin/`，C++，Windows）：模組 `obs-chatto`，來源類型 `chatto_chat`（「Chatto 聊天室」）。每個來源內含一個私有的 obs-browser 來源，載入 `/embed?theme=<id>`；一條背景執行緒每 3 秒問一次 `/api/ping`（WinHTTP，所有來源共用），Chatto 沒在跑時改顯示外掛內附的 `waiting.html`。外掛不自己畫聊天室，主題與自訂 CSS 全由 embed 頁處理。建置用 obs-plugintemplate 的 CMake 架構，對 OBS 31.1.1 編譯（`npm run build:obs-plugin`，輸出到 `obs-plugin/release/obs-chatto`）。
+  - 外掛 0.3（#43～#49）：連結 `obs-frontend-api`。**自動連接埠**（`auto_port`，預設開）：讀 `%APPDATA%\@chatto\desktop\server.json`，Chatto 換了連接埠也跟得上；舊場景裡手動填過連接埠的來源維持手動（`chatto-logic.hpp` 的 `automatic_port`）。**Chatto 沒開時**（`waiting`）：依輸出狀態（預設：直播、錄影、虛擬攝影機開著時透明，其他時候顯示等待畫面）／永遠等待畫面／永遠透明，判斷在 `choose_view`（純函式）。來源屬性有「送出測試訊息」「在 Chatto 編輯這個主題」（需要 `api` ≥ 2 且讀得到同一個連接埠的 token，否則停用並提示更新 Chatto；直播中按測試訊息會提醒觀眾也看得到）。OBS「設定 › 快捷鍵」有四個 Chatto 快捷鍵（清空、暫停、恢復、取消釘選），綁定存在場景集合裡。網路請求都在 Watcher 執行緒，OBS 的介面與繪圖執行緒不等網路。
   - 安裝位置是 OBS 的共用外掛資料夾 `C:\ProgramData\obs-studio\plugins\obs-chatto`。控制台「輸出」頁（main `obs-plugin.ts` 的 `ObsPlugin`）與安裝檔（`apps/desktop/build/installer.nsh`）都能安裝；已安裝的檔案和這版 Chatto 附帶的不同時，就是「有新版本」。OBS 執行時會鎖住 DLL，要先關閉 OBS。
 - **Overlay 視窗** 是透明、無框、置頂、滑鼠穿透的 `BrowserWindow`，載入 `/overlay`。編輯模式下暫時接受滑鼠，讓使用者拖曳與縮放，位置會存進設定。
 - **事件 Overlay 視窗** 和 Overlay 視窗同一個類別（`OverlayWindow`），預設放在右上角，載入 `/alerts`，一次顯示一張事件卡片。

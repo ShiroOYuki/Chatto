@@ -127,7 +127,8 @@ provider 把事件的結構化資料整理成平台無關的 `meta` 鍵，事件
   - `pin`：`{ message: ChatMessage | null }`，實況主釘選一則訊息到直播畫面或取消釘選（#52）；只送給 `overlay` 與 `embed`。訊息被刪除、作者被禁言、聊天室被清除或清空畫面時，server 會送 `message: null`
 - 每個 target 收到的事件可能不同，見 `docs/architecture.md` 的「輸出路由」。
 - HTTP `/sounds/<檔名>`：使用者自選的提示音；`/theme-assets/<檔名>`：主題的外框圖片。
-- HTTP `GET /api/ping` → `{ app: 'chatto', version }`；`GET /api/themes` → `[{ id, name }]`（名稱用介面語言）。給 OBS 外掛用，其他方法回 405。
+- HTTP `GET /api/ping` → `{ app: 'chatto', version, api }`；`GET /api/themes` → `[{ id, name }]`（名稱用介面語言）。給 OBS 外掛用，其他方法回 405。
+- HTTP `POST /api/control/<動作>`：OBS 外掛的控制 API，需要 `server.json` 的 token，帶 Origin 的請求一律拒絕。動作與欄位見 `docs/architecture.md`「控制 API」。
 - viewer 單獨預覽時可用 `?lang=en` 指定語言（`?mock=1`、`?specimen`）。
 
 ## Twitch 對應

@@ -46,6 +46,8 @@ export function sampleState(patch: Partial<AppState> = {}): AppState {
     chatFilter: defaultChatFilter(),
     pin: { message: null, seconds: 0 },
     emotes: { services: defaultEmoteServices(), counts: {} },
+    themeEditRequest: null,
+    obs: null,
     ...patch,
   };
 }
@@ -154,6 +156,7 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
     unpinMessage: resolved(),
     setPinSeconds: resolved(),
     setEmoteServices: resolved(),
+    dismissThemeEditRequest: resolved(),
     share: vi.fn(async () => ({ ok: false, error: 'unknown' })),
     captureThumbnail: vi.fn(async () => null),
     exportDiagnostics: vi.fn(async () => true),

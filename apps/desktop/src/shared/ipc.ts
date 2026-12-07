@@ -204,6 +204,10 @@ export interface AppState {
   pin: { message: ChatMessage | null; seconds: number };
   /** Third-party emote services (#50): which are on, and how many emotes each loaded for the channel. */
   emotes: { services: EmoteServiceSettings; counts: EmoteCounts };
+  /** The OBS plugin asked to edit a theme (#47); the control panel opens it and dismisses the request. */
+  themeEditRequest: { id: string; themeId: string } | null;
+  /** OBS's outputs, while the OBS plugin reports them (#49); null without the plugin or with OBS closed. */
+  obs: { streaming: boolean; recording: boolean; virtualcam: boolean } | null;
 }
 
 /**
@@ -320,6 +324,8 @@ export interface ChattoApi {
   setPinSeconds(seconds: number): Promise<void>;
   /** Turns third-party emote services on or off; the channel's lists load again. */
   setEmoteServices(services: EmoteServiceSettings): Promise<void>;
+  /** The theme editor the OBS plugin asked for was opened or declined. */
+  dismissThemeEditRequest(id: string): Promise<void>;
 
   /** Theme sharing (GitHub #4); the account shows in `state.share`. */
   share<K extends ShareMethod>(method: K, ...args: Parameters<ShareApi[K]>): Promise<Awaited<ReturnType<ShareApi[K]>>>;
@@ -406,6 +412,7 @@ export const IPC = {
   unpinMessage: 'pin:unpin',
   setPinSeconds: 'pin:set-seconds',
   setEmoteServices: 'emotes:set-services',
+  dismissThemeEditRequest: 'theme:dismiss-edit-request',
   share: 'share:call',
   captureThumbnail: 'share:capture-thumbnail',
   exportDiagnostics: 'diagnostics:export',
