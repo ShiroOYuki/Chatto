@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppState, McpQuestionView } from '../../../shared/ipc';
 import { useMessages } from '../i18n';
 import { mcp } from '../services/mcp';
-import { Button, Modal, Toggle } from './kit';
+import { Badge, Button, Modal, Toggle } from './kit';
 import { StaticThemePreview } from './ThemePreview';
 
 /**
@@ -21,7 +21,15 @@ function Question({ id, question }: { id: string; question: McpQuestionView }) {
     question.kind === 'delete' ? question.themes.map((theme) => theme.id) : [],
   );
   const [open, setOpen] = useState(true);
-  useEffect(() => setOpen(true), [id]);
+  // A new question takes a moment to accept: a double click meant for the last one must not
+  // land on the next (an AI can queue a harmless question before a real one).
+  const [settling, setSettling] = useState(true);
+  useEffect(() => {
+    setOpen(true);
+    setSettling(true);
+    const timer = setTimeout(() => setSettling(false), 1000);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const answer = (approved: boolean) => {
     setOpen(false);
@@ -45,7 +53,19 @@ function Question({ id, question }: { id: string; question: McpQuestionView }) {
           {question.themes.map((theme) => (
             <li key={theme.id}>
               <label className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-tile-muted">
-                <span className="min-w-0 truncate text-sm">{theme.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm">{theme.name}</span>
+                  {/* Where it is and what uses it: the AI may have renamed it. */}
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    <Badge>{theme.folder ?? m.unfiled}</Badge>
+                    {theme.usedBy.map((target) => (
+                      <Badge key={target} tone="danger">
+                        {m.usedBy[target]}
+                      </Badge>
+                    ))}
+                    {theme.fromSharing ? <Badge tone="matcha">{m.fromSharing}</Badge> : null}
+                  </span>
+                </span>
                 <Toggle
                   checked={ticked.includes(theme.id)}
                   onChange={(on) =>
@@ -80,7 +100,7 @@ function Question({ id, question }: { id: string; question: McpQuestionView }) {
         </Button>
         <Button
           variant={question.kind === 'delete' ? 'danger' : 'primary'}
-          disabled={question.kind === 'delete' && ticked.length === 0}
+          disabled={settling || (question.kind === 'delete' && ticked.length === 0)}
           onClick={() => answer(true)}
         >
           {question.kind === 'delete' ? m.deleteConfirm : m.overwriteConfirm}

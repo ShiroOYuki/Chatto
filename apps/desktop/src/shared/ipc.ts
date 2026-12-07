@@ -221,7 +221,10 @@ export interface McpDraftView {
 
 /** What Chatto asks the streamer before an AI deletes or overwrites themes. */
 export type McpQuestionView =
-  | { kind: 'delete'; themes: { id: string; name: string }[] }
+  | {
+      kind: 'delete';
+      themes: { id: string; name: string; folder: string | null; usedBy: ViewerTarget[]; fromSharing: boolean }[];
+    }
   | { kind: 'overwrite'; themeId: string; name: string; before: ChatTheme; after: ChatTheme };
 
 export interface McpState {

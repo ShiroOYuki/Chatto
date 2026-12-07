@@ -2,6 +2,7 @@ import { PRESET_THEMES } from '@chatto/chat-ui/themes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Confirmations } from './confirmations';
 import { applyThemeChanges } from './draft-changes';
+import { isLocalFilePath } from './server';
 
 const base = PRESET_THEMES[0]!;
 
@@ -97,5 +98,28 @@ describe('Confirmations', () => {
     const { outcome } = questions.ask('delete', () => 'x', 10_000);
     questions.declineAll();
     expect(await outcome).toEqual({ status: 'declined' });
+  });
+});
+
+describe('MCP inputs that reach for more', () => {
+  it('refuses paths and values with prototype keys, leaving the theme as it was', () => {
+    const { theme, errors } = applyThemeChanges(base, [
+      { path: 'message.__proto__', value: { polluted: true } },
+      { path: 'message.constructor', value: {} },
+      { path: 'message.box', value: JSON.parse('{"__proto__": {"polluted": true}}') },
+    ]);
+    expect(errors).toHaveLength(3);
+    expect(theme.message).toEqual(base.message);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('accepts files on local drives only', () => {
+    expect(isLocalFilePath('C:\\Users\\ciel\\a.chattotheme')).toBe(true);
+    expect(isLocalFilePath('D:/themes/a.chattotheme')).toBe(true);
+    expect(isLocalFilePath('\\\\attacker\\share\\a.chattotheme')).toBe(false);
+    expect(isLocalFilePath('\\\\?\\C:\\a.chattotheme')).toBe(false);
+    expect(isLocalFilePath('C:\\a.txt:stream.chattotheme')).toBe(false);
+    expect(isLocalFilePath('C:\\a\\\\b.chattotheme')).toBe(false);
+    expect(isLocalFilePath('relative.chattotheme')).toBe(false);
   });
 });

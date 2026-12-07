@@ -8,10 +8,7 @@ import { randomUUID } from 'node:crypto';
  * AI can read it later by id.
  */
 export type ConfirmStatus<R> =
-  | { status: 'pending' }
-  | { status: 'done'; result: R }
-  | { status: 'declined' }
-  | { status: 'unknown' };
+  { status: 'pending' } | { status: 'done'; result: R } | { status: 'declined' } | { status: 'unknown' };
 
 interface Entry<Q, A, R> {
   id: string;
@@ -28,6 +25,11 @@ export class Confirmations<Q, A extends { approved: boolean }, R> {
   #finished = new Map<string, ConfirmStatus<R>>();
 
   constructor(private readonly onChange: () => void = () => undefined) {}
+
+  /** Questions waiting for an answer, the one on screen included. */
+  get waiting(): number {
+    return this.#queue.length;
+  }
 
   /** The question on screen now, if any. */
   current(): { id: string; question: Q } | null {

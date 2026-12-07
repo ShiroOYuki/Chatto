@@ -66,7 +66,7 @@ export function mcpConnection(mcp: McpSettings, port: number, bridgePath: string
     url: `http://127.0.0.1:${port}/mcp`,
     token: mcp.token,
     command: process.execPath,
-    args: process.defaultApp ? [bridgePath] : [bridgePath],
+    args: [bridgePath],
     env: { ELECTRON_RUN_AS_NODE: '1', ...(userData ? { CHATTO_USER_DATA: userData } : {}) },
   };
 }

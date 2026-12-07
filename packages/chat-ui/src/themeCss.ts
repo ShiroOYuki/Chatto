@@ -329,14 +329,18 @@ export function themeToCss(theme: ChatTheme, scope = '.chatto-root', options: Th
   // so a role's style still wins over the plain one.
   const at = `:where(${scope})`;
   const rules: string[] = [];
-  const rule = (selector: string, declarations: string[]) => {
+  const rule = (selector: string, unchecked: string[]) => {
+    // Theme values go into the CSS as they are; one holding a brace could end the rule and style
+    // anything on the page, so it is left out.
+    const declarations = unchecked.filter((declaration) => !breaksOut(declaration));
     const selectors = selector
       .split(',')
       .map((part) => `${at} ${part.trim()}`.trimEnd())
       .join(',\n');
     rules.push(`${selectors} {\n  ${declarations.join(';\n  ')};\n}`);
   };
-  const root = (declarations: string[]) => rules.push(`${at} {\n  ${declarations.join(';\n  ')};\n}`);
+  const root = (declarations: string[]) =>
+    rules.push(`${at} {\n  ${declarations.filter((declaration) => !breaksOut(declaration)).join(';\n  ')};\n}`);
 
   // Root: typography and the stroke/shadow every text inherits.
   root([
@@ -637,6 +641,71 @@ function resolveImages(theme: ChatTheme, assetUrl: (file: string) => string): Ch
  */
 export function scopeCustomCss(css: string, scope: string): string {
   if (!css.trim()) return '';
-  const rooted = css.replace(/\.chatto-root(?![\w-])/g, ':scope');
+  const rooted = balanceCss(css).replace(/\.chatto-root(?![\w-])/g, ':scope');
   return `@scope (${scope}) {\n${rooted}\n}`;
+}
+
+/**
+ * Custom CSS with its braces balanced, so it can never close the `@scope` around it and style the
+ * page outside its chat view (the control panel shows themes from sharing and from AI clients).
+ * A `}` with nothing open is dropped; anything left open, an unfinished comment or string included,
+ * is closed at the end. Braces inside comments and strings do not count.
+ */
+export function balanceCss(css: string): string {
+  let out = '';
+  let depth = 0;
+  let quote: '"' | "'" | null = null;
+  let comment = false;
+  for (let index = 0; index < css.length; index++) {
+    const char = css[index]!;
+    if (comment) {
+      out += char;
+      if (char === '*' && css[index + 1] === '/') {
+        out += '/';
+        index++;
+        comment = false;
+      }
+      continue;
+    }
+    if (quote) {
+      out += char;
+      if (char === '\\' && index + 1 < css.length) out += css[++index];
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '/' && css[index + 1] === '*') {
+      out += '/*';
+      index++;
+      comment = true;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      out += char;
+    } else if (char === '{') {
+      depth++;
+      out += char;
+    } else if (char === '}') {
+      if (depth === 0) continue;
+      depth--;
+      out += char;
+    } else {
+      out += char;
+    }
+  }
+  if (comment) out += '*/';
+  if (quote) out += quote;
+  return out + '}'.repeat(depth);
+}
+
+/** Whether a generated declaration has a brace outside a string: a theme value trying to end its rule. */
+function breaksOut(declaration: string): boolean {
+  let quote: string | null = null;
+  for (let index = 0; index < declaration.length; index++) {
+    const char = declaration[index]!;
+    if (quote) {
+      if (char === '\\') index++;
+      else if (char === quote) quote = null;
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === '{' || char === '}') return true;
+  }
+  return false;
 }

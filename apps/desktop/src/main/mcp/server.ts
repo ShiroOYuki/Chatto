@@ -30,8 +30,17 @@ import type { DraftStore } from './drafts';
 import themingGuide from '../../../../../docs/theming.md?raw';
 
 /** What Chatto asks the streamer before an AI client deletes or overwrites themes. */
+/** A theme in a delete question: where it is and what uses it, since the AI could have renamed it. */
+export interface McpQuestionTheme {
+  id: string;
+  name: string;
+  folder: string | null;
+  usedBy: ViewerTarget[];
+  fromSharing: boolean;
+}
+
 export type McpQuestion =
-  | { kind: 'delete'; themes: { id: string; name: string }[] }
+  | { kind: 'delete'; themes: McpQuestionTheme[] }
   | { kind: 'overwrite'; themeId: string; name: string; before: ChatTheme; after: ChatTheme };
 /** The streamer's answer; `themeIds` are the themes left ticked in a delete question. */
 export interface McpAnswer {
@@ -72,6 +81,8 @@ export interface McpHost {
 
 /** How long a tool waits for the streamer's answer before replying "pending" (Codex gives tools 60 s by default). */
 export const CONFIRM_WAIT_MS = 45_000;
+/** At most this many questions wait in Chatto; an AI cannot bury the streamer in dialogs. */
+export const MAX_WAITING_QUESTIONS = 3;
 /** Largest `.chattotheme` read for import, as everywhere else. */
 const MAX_PACKAGE_BYTES = 64 * 1024 * 1024;
 
@@ -103,6 +114,18 @@ function themeSummaries(host: McpHost) {
     fromSharing: Boolean(theme.origin),
   }));
 }
+
+/**
+ * A file on a local drive (`C:\\…`). Network shares (`\\\\server\\…`) would make Windows send the
+ * account's credentials to that server, and device paths or alternate data streams have no place here.
+ */
+export const isLocalFilePath = (path: string): boolean =>
+  /^[A-Za-z]:[\\/]/.test(path) && !path.slice(2).includes(':') && !/[\\/]{2}/.test(path.slice(2));
+
+const tooManyQuestions = (host: McpHost) =>
+  host.confirmations.waiting >= MAX_WAITING_QUESTIONS
+    ? fail('Chatto already has questions waiting for the streamer. Ask them to answer those first.')
+    : null;
 
 const findTheme = (host: McpHost, id: string) => host.themes().find((theme) => theme.id === id);
 const findCustom = (host: McpHost, id: string) => host.themes().find((theme) => theme.id === id && !theme.builtIn);
@@ -337,6 +360,8 @@ export function createMcpServer(host: McpHost): McpServer {
         return fail(
           `"${themeId}" is not a custom theme. Built-in themes cannot be replaced; save as a new theme instead.`,
         );
+      const busy = tooManyQuestions(host);
+      if (busy) return busy;
       const after = { ...draft.theme, id: target.id, name: target.name };
       host.showWindow();
       const { id, outcome } = host.confirmations.ask(
@@ -396,8 +421,8 @@ export function createMcpServer(host: McpHost): McpServer {
     async ({ themeId, path }) => {
       const theme = findTheme(host, themeId);
       if (!theme) return fail(`No theme "${themeId}".`);
-      if (!isAbsolute(path) || extname(path).toLowerCase() !== '.chattotheme') {
-        return fail('The path must be absolute and end in .chattotheme.');
+      if (!isLocalFilePath(path) || !isAbsolute(path) || extname(path).toLowerCase() !== '.chattotheme') {
+        return fail('The path must be on a local drive (like C:\\Users\\…) and end in .chattotheme.');
       }
       if (existsSync(path)) return fail('A file is already there; choose another name.');
       if (!existsSync(dirname(path))) return fail('That folder does not exist.');
@@ -414,8 +439,8 @@ export function createMcpServer(host: McpHost): McpServer {
       inputSchema: { path: z.string() },
     },
     async ({ path }) => {
-      if (!isAbsolute(path) || extname(path).toLowerCase() !== '.chattotheme') {
-        return fail('The path must be absolute and end in .chattotheme.');
+      if (!isLocalFilePath(path) || !isAbsolute(path) || extname(path).toLowerCase() !== '.chattotheme') {
+        return fail('The path must be on a local drive (like C:\\Users\\…) and end in .chattotheme.');
       }
       if (!existsSync(path) || statSync(path).size > MAX_PACKAGE_BYTES)
         return fail('No theme file there, or it is too large.');
@@ -440,12 +465,26 @@ export function createMcpServer(host: McpHost): McpServer {
       annotations: { destructiveHint: true },
     },
     async ({ themeIds }) => {
-      const themes = themeIds.flatMap((id) => {
+      const summaries = themeSummaries(host);
+      const themes = themeIds.flatMap((id): McpQuestionTheme[] => {
         const theme = findCustom(host, id);
-        return theme ? [{ id: theme.id, name: theme.name }] : [];
+        const summary = summaries.find((item) => item.id === id);
+        return theme && summary
+          ? [
+              {
+                id: theme.id,
+                name: theme.name,
+                folder: summary.folder,
+                usedBy: summary.usedBy,
+                fromSharing: summary.fromSharing,
+              },
+            ]
+          : [];
       });
       const unknown = themeIds.filter((id) => !themes.some((theme) => theme.id === id));
       if (themes.length === 0) return fail(`None of these are custom themes: ${unknown.join(', ')}`);
+      const busy = tooManyQuestions(host);
+      if (busy) return busy;
       host.showWindow();
       const { id, outcome } = host.confirmations.ask(
         { kind: 'delete', themes },
@@ -584,10 +623,14 @@ export function createMcpServer(host: McpHost): McpServer {
   return server;
 }
 
+/** Merges a patch from an AI client into settings; keys that reach a prototype are ignored. */
 function deepMerge(base: unknown, patch: unknown): unknown {
   if (!isPlain(base) || !isPlain(patch)) return patch === undefined ? base : patch;
   const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(patch)) out[key] = deepMerge(out[key], value);
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    out[key] = deepMerge(out[key], value);
+  }
   return out;
 }
 

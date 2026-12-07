@@ -27,9 +27,20 @@ function readServerInfo() {
   try {
     const info = JSON.parse(readFileSync(serverInfoPath(), 'utf8'));
     if (info.app !== 'chatto' || !info.mcp || !info.mcp.token || !Number.isInteger(info.port)) return null;
+    // Left behind by a Chatto that crashed: another program may hold the port now.
+    if (Number.isInteger(info.pid) && !isRunning(info.pid)) return null;
     return { port: info.port, path: info.mcp.path || '/mcp', token: info.mcp.token };
   } catch {
     return null;
+  }
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
   }
 }
 

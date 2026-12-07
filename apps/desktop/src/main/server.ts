@@ -143,7 +143,13 @@ export class LocalServer {
 
   async start(): Promise<void> {
     this.#http = createServer((request, response) => {
-      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      let pathname: string;
+      try {
+        pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      } catch {
+        response.writeHead(400).end('Bad request');
+        return;
+      }
       if (pathname === '/mcp') {
         if (this.options.mcp) this.options.mcp(request, response);
         else response.writeHead(404).end('Not found');
@@ -169,7 +175,13 @@ export class LocalServer {
       createReadStream(file).pipe(response);
     });
 
-    this.#wss = new WebSocketServer({ server: this.#http, path: '/ws' });
+    this.#wss = new WebSocketServer({
+      server: this.#http,
+      path: '/ws',
+      // Chat, pins and themes are for Chatto's own pages (the overlays, OBS): a web page elsewhere
+      // could otherwise open the socket and read them. No Origin (OBS, tests) or a local one is fine.
+      verifyClient: ({ origin }: { origin?: string }) => isLocalOrigin(origin),
+    });
     // ws re-emits the HTTP server's errors; listen() below already rejects with them,
     // so without this a busy port would also surface as an uncaught exception.
     this.#wss.on('error', () => undefined);
@@ -397,4 +409,15 @@ function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
     });
     request.on('error', reject);
   });
+}
+
+/** No Origin (not a browser page), or a page served from this machine. */
+export function isLocalOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
+  } catch {
+    return false;
+  }
 }

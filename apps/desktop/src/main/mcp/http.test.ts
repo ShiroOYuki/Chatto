@@ -33,7 +33,12 @@ function fakeHost() {
       else themes.push(theme);
     }),
     overwriteTheme: vi.fn(),
-    deleteTheme: vi.fn((id: string) => themes.splice(themes.findIndex((theme) => theme.id === id), 1)),
+    deleteTheme: vi.fn((id: string) =>
+      themes.splice(
+        themes.findIndex((theme) => theme.id === id),
+        1,
+      ),
+    ),
     exportPackage: () => new Uint8Array(),
     importPackage: () => custom('x', 'X'),
     alerts: () => defaultAlertSettings(),
@@ -89,13 +94,23 @@ describe('MCP endpoint (#33)', () => {
   it('refuses requests without the token, from web pages, with another Host, or while off', async () => {
     const { port } = await start();
     const call = (headers: Record<string, string>) =>
-      fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' });
+      fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: '{}',
+      });
     expect((await call({})).status).toBe(401);
     expect((await call({ Authorization: `Bearer ${TOKEN}`, Origin: 'https://evil.example' })).status).toBe(403);
     // fetch cannot set Host; a DNS-rebinding page would reach Chatto under its own name.
     const rebound = await new Promise<number>((resolve) => {
       const request = httpRequest(
-        { host: '127.0.0.1', port, path: '/mcp', method: 'POST', headers: { Host: `evil.example:${port}`, Authorization: `Bearer ${TOKEN}` } },
+        {
+          host: '127.0.0.1',
+          port,
+          path: '/mcp',
+          method: 'POST',
+          headers: { Host: `evil.example:${port}`, Authorization: `Bearer ${TOKEN}` },
+        },
         (response) => resolve(response.statusCode ?? 0),
       );
       request.end('{}');
@@ -111,7 +126,14 @@ describe('MCP endpoint (#33)', () => {
     const client = await connect(port);
     const tools = (await client.listTools()).tools.map((tool) => tool.name);
     expect(tools).toEqual(
-      expect.arrayContaining(['list_themes', 'create_draft', 'update_draft', 'preview_draft', 'delete_themes', 'search_shared_themes']),
+      expect.arrayContaining([
+        'list_themes',
+        'create_draft',
+        'update_draft',
+        'preview_draft',
+        'delete_themes',
+        'search_shared_themes',
+      ]),
     );
     // Never anything that switches what is on stream, reads chat or touches accounts.
     expect(tools.some((name) => /select|chat|account|sign|install/.test(name))).toBe(false);
@@ -126,22 +148,38 @@ describe('MCP endpoint (#33)', () => {
     const { port, host, themes } = await start();
     const client = await connect(port);
     const listed = textOf(await client.callTool({ name: 'list_themes', arguments: {} }));
-    expect(listed.find((theme: { id: string }) => theme.id === 'custom-a')).toMatchObject({ folder: 'Games', usedBy: ['overlay'] });
+    expect(listed.find((theme: { id: string }) => theme.id === 'custom-a')).toMatchObject({
+      folder: 'Games',
+      usedBy: ['overlay'],
+    });
 
-    const { draftId } = textOf(await client.callTool({ name: 'create_draft', arguments: { fromThemeId: 'matcha-glass' } }));
+    const { draftId } = textOf(
+      await client.callTool({ name: 'create_draft', arguments: { fromThemeId: 'matcha-glass' } }),
+    );
     const update = textOf(
       await client.callTool({
         name: 'update_draft',
-        arguments: { draftId, changes: [{ path: 'font.size', value: 20 }, { path: 'font.nope', value: 1 }] },
+        arguments: {
+          draftId,
+          changes: [
+            { path: 'font.size', value: 20 },
+            { path: 'font.nope', value: 1 },
+          ],
+        },
       }),
     );
     expect(update).toMatchObject({ applied: 1 });
     expect(update.errors).toHaveLength(1);
 
     const preview = await client.callTool({ name: 'preview_draft', arguments: { draftId } });
-    expect((preview.content as { type: string; mimeType: string }[])[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+    expect((preview.content as { type: string; mimeType: string }[])[0]).toMatchObject({
+      type: 'image',
+      mimeType: 'image/jpeg',
+    });
 
-    const saved = textOf(await client.callTool({ name: 'save_draft_as_new_theme', arguments: { draftId, name: 'Big' } }));
+    const saved = textOf(
+      await client.callTool({ name: 'save_draft_as_new_theme', arguments: { draftId, name: 'Big' } }),
+    );
     expect(themes.find((theme) => theme.id === saved.themeId)).toMatchObject({ name: 'Big', font: { size: 20 } });
     expect(host.drafts.list()).toEqual([]);
     await client.close();
@@ -150,13 +188,33 @@ describe('MCP endpoint (#33)', () => {
   it('deletes only what the streamer approves in Chatto', async () => {
     const { port, host, confirmations } = await start();
     const client = await connect(port);
-    const pending = client.callTool({ name: 'delete_themes', arguments: { themeIds: ['custom-a', 'custom-b', 'bubble'] } });
+    const pending = client.callTool({
+      name: 'delete_themes',
+      arguments: { themeIds: ['custom-a', 'custom-b', 'bubble'] },
+    });
     await vi.waitFor(() => expect(confirmations.current()).not.toBeNull());
     expect(host.showWindow).toHaveBeenCalled();
     const question = confirmations.current()!;
     expect(question.question).toMatchObject({ kind: 'delete', themes: [{ id: 'custom-a' }, { id: 'custom-b' }] });
     confirmations.answer(question.id, { approved: true, themeIds: ['custom-b'] });
-    expect(textOf(await pending)).toMatchObject({ status: 'done', deleted: ['custom-b'], kept: ['custom-a'], unknown: ['bubble'] });
+    expect(textOf(await pending)).toMatchObject({
+      status: 'done',
+      deleted: ['custom-b'],
+      kept: ['custom-a'],
+      unknown: ['bubble'],
+    });
+    await client.close();
+  });
+
+  it('keeps at most three questions waiting', async () => {
+    const { port, confirmations } = await start();
+    const client = await connect(port);
+    const asks = [0, 1, 2].map(() => client.callTool({ name: 'delete_themes', arguments: { themeIds: ['custom-a'] } }));
+    await vi.waitFor(() => expect(confirmations.waiting).toBe(3));
+    const fourth = await client.callTool({ name: 'delete_themes', arguments: { themeIds: ['custom-b'] } });
+    expect(fourth.isError).toBe(true);
+    confirmations.declineAll();
+    await Promise.all(asks);
     await client.close();
   });
 });
@@ -187,7 +245,10 @@ describe('stdio bridge (#33)', () => {
     const missing = JSON.parse(await run(initialize));
     expect(missing.error.message).toMatch(/not running/);
 
-    writeFileSync(join(userData, 'server.json'), JSON.stringify({ app: 'chatto', port, mcp: { path: '/mcp', token: TOKEN } }));
+    writeFileSync(
+      join(userData, 'server.json'),
+      JSON.stringify({ app: 'chatto', port, mcp: { path: '/mcp', token: TOKEN } }),
+    );
     const answer = JSON.parse(await run(initialize));
     expect(answer.result.serverInfo.name).toBe('chatto');
   }, 20_000);

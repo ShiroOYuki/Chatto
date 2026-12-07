@@ -155,6 +155,7 @@ export class AppController {
   readonly confirmations = new Confirmations<McpQuestion, McpAnswer, McpOutcome>(() => this.#emit());
   /** Draws a theme on sample chat for an AI client (an offscreen window); supplied by index.ts. */
   renderPreview: McpHost['renderPreview'] = async () => null;
+  #previewQueue: Promise<unknown> = Promise.resolve();
   /** Rewrites server.json when MCP is turned on or off, or its token changes; supplied by index.ts. */
   onServerInfoChange: () => void = () => undefined;
   /** System-wide shortcuts; supplied by index.ts (Electron's globalShortcut). */
@@ -652,7 +653,12 @@ export class AppController {
       overlayLook: (window) => this.settings.get()[window === 'overlay' ? 'overlay' : 'alertsOverlay'].look,
       setOverlayLook: (window, look) => this.setOverlayLook(window, look),
       share: this.share,
-      renderPreview: (theme, sample) => this.renderPreview(theme, sample),
+      // One offscreen window at a time, however many previews an AI asks for at once.
+      renderPreview: (theme, sample) => {
+        const next = this.#previewQueue.then(() => this.renderPreview(theme, sample));
+        this.#previewQueue = next.catch(() => null);
+        return next;
+      },
       drafts: this.drafts,
       confirmations: this.confirmations,
       showWindow: () => this.showWindow(),

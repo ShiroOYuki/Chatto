@@ -22,7 +22,10 @@ test('MCP is off until turned on, then shows how to connect Claude Code and Code
 test('the streamer chooses which themes an AI may delete', async ({ panel, page }) => {
   await panel.open('page=overview&library&mcp=delete');
   const dialog = page.getByRole('dialog', { name: 'AI 要把 2 個主題移到垃圾桶' });
+  await expect(dialog.getByText('OBS 使用中')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '移到垃圾桶' })).toBeDisabled();
   await dialog.getByRole('switch', { name: 'Loose idea' }).click();
+  await expect(dialog.getByRole('button', { name: '移到垃圾桶' })).toBeEnabled();
   await dialog.getByRole('button', { name: '移到垃圾桶' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => window.__chattoMock!.mcpAnswers())).toEqual([
@@ -44,5 +47,6 @@ test('AI drafts show on the themes page and open as a new theme in the editor', 
   const drafts = page.getByRole('region', { name: 'AI 草稿' });
   await expect(drafts.getByRole('heading', { name: 'Neon bubbles (AI)' })).toBeVisible();
   await drafts.getByRole('button', { name: '在編輯器開啟' }).click();
-  await expect(page.getByRole('textbox', { name: '主題名稱' })).toHaveValue('Neon bubbles (AI)');
+  // The editor loads on first use (CodeMirror), which can take a while on a busy machine.
+  await expect(page.getByRole('textbox', { name: '主題名稱' })).toHaveValue('Neon bubbles (AI)', { timeout: 15_000 });
 });

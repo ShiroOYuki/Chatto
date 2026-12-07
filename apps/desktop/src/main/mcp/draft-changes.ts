@@ -52,10 +52,19 @@ const ROLE_FIELDS: Record<string, 'string' | 'image'> = {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Keys that reach an object's prototype; never valid in a theme. */
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function hasForbiddenKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasForbiddenKey);
+  if (!isObject(value)) return false;
+  return Object.keys(value).some((key) => FORBIDDEN_KEYS.has(key) || hasForbiddenKey(value[key]));
+}
+
 function walk(value: unknown, keys: string[]): unknown {
   let current = value;
   for (const key of keys) {
-    if (!isObject(current) || !(key in current)) return undefined;
+    if (!isObject(current) || !Object.hasOwn(current, key)) return undefined;
     current = current[key];
   }
   return current;
@@ -74,7 +83,8 @@ function template(theme: ChatTheme, keys: string[]): unknown {
   if (top === 'roles' && key !== undefined) {
     if (!(ROLE_KEYS as readonly string[]).includes(key)) return undefined;
     const role = (theme.roles[key as (typeof ROLE_KEYS)[number]] ?? {}) as Record<string, unknown>;
-    if (rest.length === 0) return Object.fromEntries(Object.keys(ROLE_FIELDS).map((field) => [field, role[field] ?? null]));
+    if (rest.length === 0)
+      return Object.fromEntries(Object.keys(ROLE_FIELDS).map((field) => [field, role[field] ?? null]));
     const field = rest[0]!;
     if (!ROLE_FIELDS[field]) return undefined;
     if (rest.length === 1) return role[field] ?? (ROLE_FIELDS[field] === 'string' ? '' : null);
@@ -89,7 +99,8 @@ function template(theme: ChatTheme, keys: string[]): unknown {
 
 /** Why `value` cannot replace `expected`, or null when it fits. */
 function mismatch(expected: unknown, value: unknown): string | null {
-  if (expected === null) return value === null || isObject(value) || typeof value === 'string' ? null : 'expected an object or null';
+  if (expected === null)
+    return value === null || isObject(value) || typeof value === 'string' ? null : 'expected an object or null';
   if (Array.isArray(expected)) {
     if (!Array.isArray(value)) return `expected an array of ${expected.length}`;
     if (value.length !== expected.length) return `expected ${expected.length} items, got ${value.length}`;
@@ -104,7 +115,7 @@ function mismatch(expected: unknown, value: unknown): string | null {
     // An empty template (labels, a role without styles) takes any keys; normalizing cleans them.
     if (Object.keys(expected).length === 0) return null;
     for (const [key, item] of Object.entries(value)) {
-      if (!(key in expected)) return `unknown key "${key}"`;
+      if (!Object.hasOwn(expected, key)) return `unknown key "${key}"`;
       const problem = mismatch(expected[key], item);
       if (problem) return `${key}: ${problem}`;
     }
@@ -137,7 +148,12 @@ export function applyThemeChanges(theme: ChatTheme, changes: ThemeChange[]): { t
   const errors: string[] = [];
   for (const { path, value } of changes) {
     const keys = path.split('.').filter(Boolean);
-    if (!keys.length || !EDITABLE.has(keys[0]!)) {
+    if (
+      !keys.length ||
+      !EDITABLE.has(keys[0]!) ||
+      keys.some((key) => FORBIDDEN_KEYS.has(key)) ||
+      hasForbiddenKey(value)
+    ) {
       errors.push(`${path}: not a theme parameter that can be changed`);
       continue;
     }
@@ -164,7 +180,11 @@ export function applyThemeChanges(theme: ChatTheme, changes: ThemeChange[]): { t
       const roles = draft.roles as Record<string, unknown>;
       roles[keys[1]] ??= {};
     }
-    setAt(draft, keys, structuredClone(value));
+    try {
+      setAt(draft, keys, structuredClone(value));
+    } catch (error) {
+      errors.push(`${path}: ${String(error)}`);
+    }
   }
   try {
     return { theme: normalizeTheme(draft), errors };

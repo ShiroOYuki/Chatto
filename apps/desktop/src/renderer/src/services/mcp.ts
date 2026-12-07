@@ -19,7 +19,9 @@ const shellQuoted = (value: string) => `"${value}"`;
 
 /** `claude mcp add` for the stdio bridge; the token stays in Chatto. */
 export function claudeCodeCommand(connection: McpConnection): string {
-  const env = Object.entries(connection.env).map(([key, value]) => `-e ${key}=${value}`);
+  const env = Object.entries(connection.env).map(([key, value]) =>
+    /\s/.test(value) ? `-e "${key}=${value}"` : `-e ${key}=${value}`,
+  );
   return [
     'claude mcp add chatto',
     ...env,

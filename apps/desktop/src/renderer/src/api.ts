@@ -530,8 +530,8 @@ function mockMcp(mode: string | null): AppState['mcp'] {
           question: {
             kind: 'delete',
             themes: [
-              { id: 'custom-game', name: 'Game night' },
-              { id: 'custom-loose', name: 'Loose idea' },
+              { id: 'custom-game', name: 'Game night', folder: 'Games', usedBy: ['embed'], fromSharing: false },
+              { id: 'custom-loose', name: 'Loose idea', folder: null, usedBy: [], fromSharing: true },
             ],
           },
         }
