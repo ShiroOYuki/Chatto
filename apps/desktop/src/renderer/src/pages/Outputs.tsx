@@ -11,18 +11,31 @@ import { Stagger } from '../components/motion';
 import { LiveThemePreview } from '../components/ThemePreview';
 import { ObsPluginPanel } from './outputs/ObsPluginPanel';
 import { OverlayLookFields } from './outputs/OverlayLookFields';
+import { themeSections } from './themes/library';
 import { ActionNote, Badge, Button, CopyField, Field, Hint, PageHeader, Select, Tile, Toggle } from '../components/kit';
 
+/** The theme picker, grouped like the themes page: built-in, each folder, unfiled (#42). */
 function ThemeSelect({ state, target }: { state: AppState; target: ViewerTarget }) {
-  const m = useMessages().outputs;
+  const messages = useMessages();
+  const m = messages.outputs;
+  const library = messages.themes.library;
   const themeName = useThemeName();
+  const sections = themeSections(state.themes, state.themeLibrary).filter((section) => section.themes.length > 0);
+  const groups = sections.map((section) => ({
+    // One group needs no heading.
+    label:
+      sections.length < 2
+        ? undefined
+        : section.kind === 'folder'
+          ? section.folder.name
+          : section.kind === 'built-in'
+            ? library.builtIn
+            : library.unfiled,
+    options: section.themes.map((theme) => ({ value: theme.id, label: themeName(theme) })),
+  }));
   return (
     <Field label={m.theme}>
-      <Select
-        value={state.selectedThemes[target]}
-        options={state.themes.map((theme) => ({ value: theme.id, label: themeName(theme) }))}
-        onChange={(id) => themes.select(target, id)}
-      />
+      <Select value={state.selectedThemes[target]} groups={groups} onChange={(id) => themes.select(target, id)} />
     </Field>
   );
 }
