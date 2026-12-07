@@ -152,7 +152,7 @@ provider 把事件的結構化資料整理成平台無關的 `meta` 鍵，事件
 
 ## 變更紀錄
 
-- **v1.9**（2026-12-08）：新增 `pin` frame 與 `hello.pinned`（非破壞性；舊 viewer 忽略未知 frame）。
+- **v1.9**（2026-12-08）：新增 `pin` frame 與 `hello.pinned`（非破壞性；舊 viewer 忽略未知 frame）。Twitch 訊息與通知的文字片段可能出現 `source` 為 `7tv`、`bttv`、`ffz` 的表情（#50，由 App 在送出前套上，非破壞性）。
 
 - **v1.8**（2026-11-09）：新增 `clear` frame（非破壞性）。
 

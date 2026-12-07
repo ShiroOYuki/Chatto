@@ -116,7 +116,11 @@ export const CLASS_REFERENCE: SelectorReference[] = [
   entry(
     '.chatto-emote',
     L('表情符號', 'Emote', 'スタンプ'),
-    L('訊息裡的表情圖片', 'An emote image in a message', 'メッセージ内のスタンプ画像'),
+    L(
+      '訊息裡的表情圖片。[data-source] 是來源：platform、7tv、bttv、ffz；[data-zero-width] 是疊在前一個表情上的表情',
+      'An emote image in a message. [data-source] is where it comes from: platform, 7tv, bttv or ffz; [data-zero-width] marks one laid over the emote before it',
+      'メッセージ内のスタンプ画像。[data-source] は出どころ（platform、7tv、bttv、ffz）、[data-zero-width] は前のスタンプに重ねるスタンプ',
+    ),
   ),
   entry('.chatto-mention', L('提及', 'Mention', 'メンション'), L('@某人', '@someone', '@ユーザー')),
   entry('.chatto-link', L('連結', 'Link', 'リンク'), L('訊息裡的網址', 'A URL in a message', 'メッセージ内のURL')),

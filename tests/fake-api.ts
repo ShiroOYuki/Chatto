@@ -6,6 +6,7 @@ import { ControlLog, type LoggedChatEvent } from '../apps/desktop/src/shared/con
 import { DEFAULT_OVERLAY_LOOK } from '../apps/desktop/src/shared/overlayLook';
 import { emptyShortcuts } from '../apps/desktop/src/shared/shortcuts';
 import { chatFilterMatcher, defaultChatFilter } from '../apps/desktop/src/shared/chatFilter';
+import { defaultEmoteServices } from '../apps/desktop/src/shared/thirdPartyEmotes';
 
 export function sampleState(patch: Partial<AppState> = {}): AppState {
   return {
@@ -44,6 +45,7 @@ export function sampleState(patch: Partial<AppState> = {}): AppState {
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
     chatFilter: defaultChatFilter(),
     pin: { message: null, seconds: 0 },
+    emotes: { services: defaultEmoteServices(), counts: {} },
     ...patch,
   };
 }
@@ -151,6 +153,7 @@ export function createFakeApi(initial: AppState = sampleState()): FakeApi {
     pinMessage: resolved(),
     unpinMessage: resolved(),
     setPinSeconds: resolved(),
+    setEmoteServices: resolved(),
     share: vi.fn(async () => ({ ok: false, error: 'unknown' })),
     captureThumbnail: vi.fn(async () => null),
     exportDiagnostics: vi.fn(async () => true),

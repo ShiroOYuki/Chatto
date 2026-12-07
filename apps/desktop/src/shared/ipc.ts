@@ -20,6 +20,10 @@ import type { ControlLogSnapshot, LoggedChatEvent } from './controlLog';
 import type { UpdateNote } from './updateNotes';
 import type { ShortcutAction, ShortcutBindings, ShortcutResult } from './shortcuts';
 import type { ChatFilterSettings } from './chatFilter';
+import type { EmoteService, EmoteServiceSettings } from './thirdPartyEmotes';
+
+/** How many emotes each third-party service loaded for the connected channel. */
+export type EmoteCounts = Partial<Record<EmoteService, number>>;
 import type { LibraryOp, ThemeLibrary, TrashEntry } from './themeLibrary';
 
 /** The two desktop windows: the chat overlay and the event alert overlay. */
@@ -198,6 +202,8 @@ export interface AppState {
   chatFilter: ChatFilterSettings;
   /** The message pinned to the stream (#52), and how long a new pin stays (0 = until unpinned). */
   pin: { message: ChatMessage | null; seconds: number };
+  /** Third-party emote services (#50): which are on, and how many emotes each loaded for the channel. */
+  emotes: { services: EmoteServiceSettings; counts: EmoteCounts };
 }
 
 /**
@@ -312,6 +318,8 @@ export interface ChattoApi {
   unpinMessage(): Promise<void>;
   /** How long a new pin stays on stream; 0 keeps it until unpinned. */
   setPinSeconds(seconds: number): Promise<void>;
+  /** Turns third-party emote services on or off; the channel's lists load again. */
+  setEmoteServices(services: EmoteServiceSettings): Promise<void>;
 
   /** Theme sharing (GitHub #4); the account shows in `state.share`. */
   share<K extends ShareMethod>(method: K, ...args: Parameters<ShareApi[K]>): Promise<Awaited<ReturnType<ShareApi[K]>>>;
@@ -397,6 +405,7 @@ export const IPC = {
   pinMessage: 'pin:pin',
   unpinMessage: 'pin:unpin',
   setPinSeconds: 'pin:set-seconds',
+  setEmoteServices: 'emotes:set-services',
   share: 'share:call',
   captureThumbnail: 'share:capture-thumbnail',
   exportDiagnostics: 'diagnostics:export',

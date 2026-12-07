@@ -19,6 +19,7 @@ import { ClientIdForm } from './ClientIdForm';
 import { LegalDialog } from './LegalDialog';
 import { ReportTile } from './ReportTile';
 import { ShortcutsTile } from './ShortcutsTile';
+import { EmotesTile } from './EmotesTile';
 import { Button, PageHeader, Segmented, Select, SideNavItem, TextInput, Tile, Toggle } from '../components/kit';
 import { useLocale, useMessages, type Messages } from '../i18n';
 import { updater } from '../services/updater';
@@ -323,6 +324,7 @@ export function SettingsPage({ state }: { state: AppState }) {
         <Stagger key={section} className="flex min-w-0 flex-col gap-3">
           {section === 'general' ? <GeneralSection prefs={state.prefs} /> : null}
           {section === 'general' ? <ShortcutsTile state={state} /> : null}
+          {section === 'general' ? <EmotesTile state={state} /> : null}
           {section === 'appearance' ? <AppearanceSection prefs={state.prefs} /> : null}
           {section === 'advanced' ? <AdvancedSection state={state} /> : null}
           {section === 'about' ? <AboutSection state={state} /> : null}

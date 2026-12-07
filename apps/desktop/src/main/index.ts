@@ -27,6 +27,8 @@ import { GlobalShortcuts } from './shortcuts';
 import { isShortcutAction } from '../shared/shortcuts';
 import { ControlLog } from '../shared/controlLog';
 import { isPinnableMessage, normalizePinSeconds } from './pinboard';
+import { fetchJson, ThirdPartyEmotes } from './emotes';
+import { normalizeEmoteServices } from '../shared/thirdPartyEmotes';
 import type { ChatFilterSettings } from '../shared/chatFilter';
 import { SoundPlayer } from './sound-player';
 import { WindowRelease } from './window-release';
@@ -378,6 +380,9 @@ function registerIpc(controller: AppController, settings: SettingsStore): void {
   });
   ipcMain.handle(IPC.unpinMessage, () => controller.unpinMessage());
   ipcMain.handle(IPC.setPinSeconds, (_e, seconds: unknown) => controller.setPinSeconds(normalizePinSeconds(seconds)));
+  ipcMain.handle(IPC.setEmoteServices, (_e, services: unknown) =>
+    controller.setEmoteServices(normalizeEmoteServices(services)),
+  );
   ipcMain.handle(IPC.share, (_e, method: unknown, ...args: unknown[]) => {
     if (!isShareMethod(method) || !controller.share) throw new Error('Unknown share call');
     const call = controller.share[method] as (...params: unknown[]) => unknown;
@@ -497,6 +502,7 @@ async function bootstrap(): Promise<void> {
   const settings = new SettingsStore();
   const controller = new AppController(settings, BUILT_IN_CLIENT_ID);
   controller.soundsDir = join(app.getPath('userData'), 'sounds');
+  controller.emotes = new ThirdPartyEmotes({ fetchJson, cacheDir: join(app.getPath('userData'), 'emotes') });
   controller.assets = new ThemeAssets(join(app.getPath('userData'), 'theme-assets'), () => controller.messages());
   // Safe here: no theme editor is open yet, so no unsaved theme can be using an image.
   // Trash entries past 30 days go first, so their images are freed too (#41).

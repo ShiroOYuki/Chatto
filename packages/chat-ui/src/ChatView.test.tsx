@@ -204,3 +204,46 @@ describe('useChatFeed', () => {
     expect(result.current.items).toHaveLength(2);
   });
 });
+
+describe('ChatView third-party emotes and pins', () => {
+  const image = { x1: 'https://cdn.example/e.webp' };
+
+  it('lays a zero-width emote over the emote before it, without the space between (#50)', () => {
+    const event = {
+      type: 'message',
+      message: mockMessage(MOCK_USERS[1]!, [
+        { type: 'emote', text: 'KEKW', emote: { id: 'k', name: 'KEKW', source: '7tv', image } },
+        { type: 'text', text: ' ' },
+        {
+          type: 'emote',
+          text: 'RainTime',
+          emote: { id: 'r', name: 'RainTime', source: '7tv', image, zeroWidth: true },
+        },
+        { type: 'text', text: ' hi' },
+      ]),
+    } as const;
+    const { container } = render(<ChatView theme={theme()} items={toItems([event])} />);
+    const body = container.querySelector('.chatto-body')!;
+    expect(body.textContent).toBe(' hi');
+    expect(body.querySelectorAll('.chatto-emote[data-source="7tv"]')).toHaveLength(2);
+    expect(body.querySelector('.chatto-emote[data-zero-width]')?.getAttribute('alt')).toBe('RainTime');
+  });
+
+  it('shows the pinned message apart from the list, where the theme puts it (#52)', () => {
+    const pinned = mockMessage(MOCK_USERS[2]!, [{ type: 'text', text: 'pinned!' }]);
+    const { container, rerender } = render(<ChatView theme={theme()} items={[]} pinned={pinned} />);
+    const root = container.querySelector('.chatto-root')!;
+    expect(root.querySelector('.chatto-pinned[data-position="top"] .chatto-message')?.textContent).toContain('pinned!');
+    expect(root.querySelector('.chatto-pinned + .chatto-list')).toBeTruthy();
+    rerender(
+      <ChatView
+        theme={theme((draft) => (draft.pinned = { position: 'bottom', scale: 1, box: draft.list.box }))}
+        items={[]}
+        pinned={pinned}
+      />,
+    );
+    expect(root.querySelector('.chatto-list + .chatto-pinned[data-position="bottom"]')).toBeTruthy();
+    rerender(<ChatView theme={theme()} items={[]} pinned={null} />);
+    expect(root.querySelector('.chatto-pinned')).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@ import { defaultAlertSettings, type ChatEvent, type ChatTheme, type SoundSetting
 import type { AppState, ChattoApi, CssFileChange, ObsPluginStatus } from '../../shared/ipc';
 import { ControlLog, type LoggedChatEvent } from '../../shared/controlLog';
 import { chatFilterMatcher, defaultChatFilter, normalizeChatFilter } from '../../shared/chatFilter';
+import { defaultEmoteServices } from '../../shared/thirdPartyEmotes';
 import { DEFAULT_OVERLAY_LOOK, normalizeOverlayLook } from '../../shared/overlayLook';
 import type { UpdateNote } from '../../shared/updateNotes';
 import { duplicateOf, emptyShortcuts } from '../../shared/shortcuts';
@@ -178,6 +179,7 @@ function createMockApi(): ChattoApi {
     shortcuts: { bindings: emptyShortcuts(), failed: [] },
     chatFilter: defaultChatFilter(),
     pin: { message: null, seconds: 0 },
+    emotes: { services: defaultEmoteServices(), counts: { '7tv': 128, bttv: 42, ffz: 7 } },
   };
   if (params.has('onboarding')) {
     state.auth = { status: 'signed-out' };
@@ -441,6 +443,7 @@ function createMockApi(): ChattoApi {
     pinMessage: async (message) => set({ pin: { ...state.pin, message } }),
     unpinMessage: async () => set({ pin: { ...state.pin, message: null } }),
     setPinSeconds: async (seconds) => set({ pin: { ...state.pin, seconds } }),
+    setEmoteServices: async (services) => set({ emotes: { ...state.emotes, services } }),
     share: (method, ...args) => {
       const call = share[method] as (...params: unknown[]) => unknown;
       return Promise.resolve(call.apply(share, args)) as never;

@@ -78,6 +78,7 @@ export const SETTINGS_POLICY: FieldPolicy<Settings> = {
     linkExempt: filter.linkExempt,
   }),
   pinSeconds: 'keep',
+  emoteServices: 'keep',
 };
 
 export function applyPolicy<T extends object>(
