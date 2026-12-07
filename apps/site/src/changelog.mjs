@@ -22,6 +22,66 @@ const t = (en, zh, ja) => ({ en, 'zh-TW': zh, ja });
 export const CHANGELOG = {
   app: [
     {
+      upcoming: true,
+      sections: [
+        {
+          kind: 'new',
+          items: [
+            t(
+              'Pin a message from the chat log to the overlay and OBS; it comes down when you unpin it, after a time you set, or at once if the message is deleted',
+              '聊天紀錄的訊息可以釘選到 Overlay 和 OBS，取消釘選、時間到或訊息被刪除時就會拿掉',
+              'チャット履歴のメッセージをオーバーレイと OBS に固定できます。固定を解除したとき、設定した時間が過ぎたとき、メッセージが削除されたときに外れます',
+            ),
+            t(
+              'One chat filter for every output: hidden users (common bots in one click), first characters, keywords with `*`, and links; filtered messages stay in the chat log, dimmed',
+              '所有輸出共用一套聊天過濾：隱藏的使用者（一鍵加入常見機器人）、開頭字元、關鍵字（可用 `*`）、連結；被過濾的訊息仍淡化列在聊天紀錄',
+              'すべての出力で共通のチャットフィルター：非表示のユーザー（よくある bot をワンクリックで追加）、先頭の文字、キーワード（`*` 使用可）、リンク。フィルターされたメッセージは履歴に薄く残ります',
+            ),
+            t(
+              '7TV, BetterTTV and FrankerFaceZ emotes show as images, zero-width ones on top of the emote before them; each service can be turned off in Settings',
+              '7TV、BetterTTV、FrankerFaceZ 的表情會顯示成圖片，零寬表情疊在前一個表情上；設定頁可以個別關閉',
+              '7TV、BetterTTV、FrankerFaceZ のスタンプを画像で表示し、ゼロ幅スタンプは前のスタンプに重ねます。設定で個別にオフにできます',
+            ),
+            t(
+              'Theme folders, search and filters on the themes page, and a trash that keeps deleted themes for 30 days',
+              '主題頁可以分區、搜尋與篩選，刪除的主題進垃圾桶保留 30 天',
+              'テーマページにフォルダー、検索、絞り込みを追加。削除したテーマはごみ箱に 30 日間残ります',
+            ),
+            t(
+              'AI tools on your computer, such as Claude Code and Codex, can design and manage themes over MCP once you turn it on in Settings; deleting or replacing a theme always asks you in Chatto',
+              '在設定開啟 MCP 後，你電腦上的 Claude Code、Codex 等 AI 工具可以設計與管理主題；刪除或取代主題一定會在 Chatto 裡問你',
+              '設定で MCP をオンにすると、パソコンの Claude Code や Codex などの AI ツールがテーマを作成・管理できます。テーマの削除や置き換えは必ず Chatto で確認します',
+            ),
+            t(
+              'With the OBS plugin, the title bar shows when OBS is live or recording',
+              '裝了 OBS 外掛時，標題列會顯示 OBS 直播中或錄影中',
+              'OBS プラグインがあると、タイトルバーに OBS の配信中・録画中を表示します',
+            ),
+          ],
+        },
+        {
+          kind: 'improved',
+          items: [
+            t(
+              'Theme menus on the Outputs page are grouped by folder',
+              '輸出頁的主題選單依分區分組',
+              '出力ページのテーマメニューをフォルダーごとにまとめました',
+            ),
+          ],
+        },
+        {
+          kind: 'fixed',
+          items: [
+            t(
+              "Sample viewers in previews use Twitch's own name colors, so themes with filters look the same as on stream",
+              '預覽裡的範例觀眾改用 Twitch 的名稱顏色，用了濾鏡的主題和直播畫面看起來一樣',
+              'プレビューのサンプル視聴者に Twitch の名前の色を使い、フィルターを使うテーマが配信画面と同じに見えるようにしました',
+            ),
+          ],
+        },
+      ],
+    },
+    {
       version: 'v0.4.0',
       date: '2026-11-09',
       download: true,
@@ -367,6 +427,32 @@ export const CHANGELOG = {
     },
   ],
   obs: [
+    {
+      version: 'v0.3.0',
+      upcoming: true,
+      sections: [
+        {
+          kind: 'new',
+          items: [
+            t(
+              "Finds Chatto's port by itself, even after Chatto moves to another one; sources with a port typed in keep it",
+              '自動找到 Chatto 的連接埠，Chatto 換了連接埠也跟得上；手動填過連接埠的來源維持原樣',
+              'Chatto のポートを自動で見つけ、ポートが変わっても追従します。ポートを手入力したソースはそのままです',
+            ),
+            t(
+              'While Chatto is closed, the waiting screen hides whenever OBS streams, records or runs the virtual camera, so viewers never see it',
+              'Chatto 沒開時，OBS 在直播、錄影或開著虛擬攝影機就不顯示等待畫面，觀眾看不到',
+              'Chatto が起動していないとき、配信・録画・仮想カメラ中は待機画面を出さず、視聴者に見えません',
+            ),
+            t(
+              'Send test messages to the source, open its theme in Chatto, and use OBS hotkeys to clear, pause, resume or unpin the chat',
+              '可以送測試訊息到來源、在 Chatto 打開來源的主題，並用 OBS 快捷鍵清空、暫停、恢復或取消釘選',
+              'ソースへのテストメッセージ送信、ソースのテーマを Chatto で開く操作、OBS のホットキーでのクリア・一時停止・再開・固定解除ができます',
+            ),
+          ],
+        },
+      ],
+    },
     {
       version: 'v0.2.0',
       date: '2026-11-09',
