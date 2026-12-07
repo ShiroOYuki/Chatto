@@ -103,6 +103,7 @@ function fakeSettings(initial: Partial<Settings> = {}) {
     chatFilter: defaultChatFilter(),
     pinSeconds: 0,
     emoteServices: { '7tv': true, bttv: true, ffz: true },
+    mcp: { enabled: false, token: '' },
     themeLibrary: { folders: [], folderOf: {}, collapsed: [] },
     themeTrash: [],
     ...initial,

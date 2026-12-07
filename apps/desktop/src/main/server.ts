@@ -112,6 +112,8 @@ export interface LocalServerOptions {
   assets?: ThemeAssets;
   /** The message pinned to the stream (#52), sent to chat outputs as they connect. */
   pinned?(): ChatMessage | null;
+  /** Handles `/mcp` (#33); without it the path is not found. */
+  mcp?(request: IncomingMessage, response: ServerResponse): void;
   /** The control API and its token (#43); without them every control call is refused. */
   control?: ControlApi;
   controlToken?: string;
@@ -142,6 +144,11 @@ export class LocalServer {
   async start(): Promise<void> {
     this.#http = createServer((request, response) => {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      if (pathname === '/mcp') {
+        if (this.options.mcp) this.options.mcp(request, response);
+        else response.writeHead(404).end('Not found');
+        return;
+      }
       if (pathname.startsWith('/api/control/')) {
         void this.#control(pathname.slice('/api/control/'.length), request, response);
         return;

@@ -20,6 +20,7 @@ import { LegalDialog } from './LegalDialog';
 import { ReportTile } from './ReportTile';
 import { ShortcutsTile } from './ShortcutsTile';
 import { EmotesTile } from './EmotesTile';
+import { McpTile } from './McpTile';
 import { Button, PageHeader, Segmented, Select, SideNavItem, TextInput, Tile, Toggle } from '../components/kit';
 import { useLocale, useMessages, type Messages } from '../i18n';
 import { updater } from '../services/updater';
@@ -255,6 +256,8 @@ function AdvancedSection({ state }: { state: AppState }) {
           <EditorCommandField value={state.prefs.editorCommand} />
         </Row>
       </Tile>
+
+      <McpTile state={state} />
 
       <Tile title={m.localServer}>
         <Row title={m.port} hint={m.portHint}>

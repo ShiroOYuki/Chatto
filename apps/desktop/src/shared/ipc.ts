@@ -208,6 +208,36 @@ export interface AppState {
   themeEditRequest: { id: string; themeId: string } | null;
   /** OBS's outputs, while the OBS plugin reports them (#49); null without the plugin or with OBS closed. */
   obs: { streaming: boolean; recording: boolean; virtualcam: boolean } | null;
+  /** MCP for local AI clients (#33): whether it is on, the AI's drafts (live) and the question on screen. */
+  mcp: McpState;
+}
+
+export interface McpDraftView {
+  id: string;
+  baseThemeId: string;
+  theme: ChatTheme;
+  updatedAt: number;
+}
+
+/** What Chatto asks the streamer before an AI deletes or overwrites themes. */
+export type McpQuestionView =
+  | { kind: 'delete'; themes: { id: string; name: string }[] }
+  | { kind: 'overwrite'; themeId: string; name: string; before: ChatTheme; after: ChatTheme };
+
+export interface McpState {
+  enabled: boolean;
+  drafts: McpDraftView[];
+  question: { id: string; question: McpQuestionView } | null;
+}
+
+/** How an AI client connects; asked for on demand so the token is not part of every state update. */
+export interface McpConnection {
+  url: string;
+  token: string;
+  /** For clients that start a command (stdio). */
+  command: string;
+  args: string[];
+  env: Record<string, string>;
 }
 
 /**
@@ -324,6 +354,14 @@ export interface ChattoApi {
   setPinSeconds(seconds: number): Promise<void>;
   /** Turns third-party emote services on or off; the channel's lists load again. */
   setEmoteServices(services: EmoteServiceSettings): Promise<void>;
+  /** Turns MCP on (making a token the first time) or off. */
+  setMcpEnabled(enabled: boolean): Promise<void>;
+  /** A new token; clients set up with the old one stop working. */
+  regenerateMcpToken(): Promise<void>;
+  getMcpConnection(): Promise<McpConnection | null>;
+  /** The streamer's answer to an MCP question; `themeIds` are the ticked themes of a delete. */
+  answerMcpQuestion(id: string, approved: boolean, themeIds?: string[]): Promise<void>;
+  discardMcpDraft(id: string): Promise<void>;
   /** The theme editor the OBS plugin asked for was opened or declined. */
   dismissThemeEditRequest(id: string): Promise<void>;
 
@@ -413,6 +451,11 @@ export const IPC = {
   setPinSeconds: 'pin:set-seconds',
   setEmoteServices: 'emotes:set-services',
   dismissThemeEditRequest: 'theme:dismiss-edit-request',
+  setMcpEnabled: 'mcp:set-enabled',
+  regenerateMcpToken: 'mcp:regenerate-token',
+  getMcpConnection: 'mcp:connection',
+  answerMcpQuestion: 'mcp:answer',
+  discardMcpDraft: 'mcp:discard-draft',
   share: 'share:call',
   captureThumbnail: 'share:capture-thumbnail',
   exportDiagnostics: 'diagnostics:export',

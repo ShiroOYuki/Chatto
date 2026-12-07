@@ -29,6 +29,7 @@ import { ThemeCard, type CardActions } from './ThemeCard';
 import { ThemeSectionView } from './ThemeSectionView';
 import { ThemeToolbar } from './ThemeToolbar';
 import { TrashDialog } from './TrashDialog';
+import { McpDrafts } from './McpDrafts';
 
 // The editor pulls in CodeMirror; the publish dialog the share forms. Both load when first opened.
 const ThemeEditor = lazyNamed(() => import('../theme-editor/ThemeEditor'), 'ThemeEditor');
@@ -199,6 +200,13 @@ export function ThemesPage({ state, onNavigate }: { state: AppState; onNavigate:
         }
       />
       {error ? <p className="mb-4 rounded-xl bg-danger/10 px-4 py-2 text-sm text-danger">{error}</p> : null}
+
+      <McpDrafts
+        drafts={state.mcp.drafts}
+        themes={state.themes}
+        // A draft opens as a new, unsaved theme; the AI's draft itself stays as it is.
+        onOpen={(theme) => setEditing({ ...theme, id: `custom-${crypto.randomUUID()}` })}
+      />
 
       <ThemeToolbar filter={filter} onChange={setFilter} onNewFolder={() => setFolderDialog({ kind: 'create' })} />
 

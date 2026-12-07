@@ -43,6 +43,10 @@ import {
 import { OutputFeed } from './output-feed';
 import { Pinboard } from './pinboard';
 import type { ControlApi, ObsOutputs } from './server';
+import { Confirmations } from './mcp/confirmations';
+import { DraftStore } from './mcp/drafts';
+import type { McpAnswer, McpHost, McpOutcome, McpQuestion } from './mcp/server';
+import { newControlToken } from './server-info';
 import type { ThirdPartyEmotes } from './emotes';
 import { withThirdPartyEmotes, type EmoteServiceSettings } from '../shared/thirdPartyEmotes';
 import {
@@ -145,6 +149,14 @@ export class AppController {
   /** What OBS last reported about its outputs, while it keeps reporting (#49). */
   #obsOutputs: ObsOutputs | null = null;
   #obsOutputsTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Themes an AI client is drafting over MCP (#33), shown live on the themes page. */
+  readonly drafts = new DraftStore(() => this.#emit());
+  /** Questions to the streamer before an AI deletes or overwrites themes (#33). */
+  readonly confirmations = new Confirmations<McpQuestion, McpAnswer, McpOutcome>(() => this.#emit());
+  /** Draws a theme on sample chat for an AI client (an offscreen window); supplied by index.ts. */
+  renderPreview: McpHost['renderPreview'] = async () => null;
+  /** Rewrites server.json when MCP is turned on or off, or its token changes; supplied by index.ts. */
+  onServerInfoChange: () => void = () => undefined;
   /** System-wide shortcuts; supplied by index.ts (Electron's globalShortcut). */
   shortcuts?: GlobalShortcuts;
 
@@ -251,6 +263,11 @@ export class AppController {
       emotes: { services: settings.emoteServices, counts: this.emotes?.counts ?? {} },
       themeEditRequest: this.#themeEditRequest,
       obs: this.#obsOutputs,
+      mcp: {
+        enabled: settings.mcp.enabled,
+        drafts: this.drafts.list(),
+        question: this.confirmations.current(),
+      },
     };
   }
 
@@ -570,6 +587,77 @@ export class AppController {
     ) {
       this.#emit();
     }
+  }
+
+  // ---------- MCP for local AI clients (#33) ----------
+
+  setMcpEnabled(enabled: boolean): void {
+    this.settings.update((draft) => {
+      draft.mcp = { enabled, token: draft.mcp.token || newControlToken() };
+    });
+    if (!enabled) {
+      this.drafts.clear();
+      this.confirmations.declineAll();
+    }
+    this.onServerInfoChange();
+    this.#emit();
+  }
+
+  regenerateMcpToken(): void {
+    this.settings.update((draft) => {
+      draft.mcp = { ...draft.mcp, token: newControlToken() };
+    });
+    this.onServerInfoChange();
+    this.#emit();
+  }
+
+  answerMcpQuestion(id: string, answer: McpAnswer): void {
+    this.confirmations.answer(id, answer);
+  }
+
+  /** Replaces a custom theme with a new version, keeping its id; the old one goes to the trash (#41). */
+  overwriteTheme(themeId: string, theme: ChatTheme): void {
+    const old = this.#customTheme(themeId);
+    if (!old) throw new Error(`Unknown custom theme ${themeId}`);
+    this.settings.update((draft) => {
+      draft.themeTrash = [
+        ...draft.themeTrash,
+        {
+          id: randomUUID(),
+          theme: structuredClone(old),
+          deletedAt: this.now(),
+          reason: 'overwritten',
+          folderId: draft.themeLibrary.folderOf[themeId],
+        },
+      ];
+    });
+    this.saveTheme({ ...theme, id: themeId, builtIn: false, ...(old.origin ? { origin: old.origin } : {}) });
+  }
+
+  /** What the MCP tools may reach: themes, alert and overlay look settings, and theme sharing searches. */
+  mcpHost(): McpHost {
+    return {
+      version: app.getVersion(),
+      themes: () => this.themes(),
+      library: () => this.settings.get().themeLibrary,
+      selectedThemes: () => this.settings.get().selectedThemes,
+      locale: () => this.settings.get().prefs.locale,
+      saveTheme: (theme) => this.saveTheme(theme),
+      overwriteTheme: (themeId, theme) => this.overwriteTheme(themeId, theme),
+      deleteTheme: (themeId) => this.deleteTheme(themeId),
+      exportPackage: (theme) => this.exportThemePackage(theme),
+      importPackage: (bytes) => this.importThemePackage(bytes),
+      alerts: () => this.settings.get().alerts,
+      setAlerts: (next) => this.setAlertSettings(next),
+      overlayLook: (window) => this.settings.get()[window === 'overlay' ? 'overlay' : 'alertsOverlay'].look,
+      setOverlayLook: (window, look) => this.setOverlayLook(window, look),
+      share: this.share,
+      renderPreview: (theme, sample) => this.renderPreview(theme, sample),
+      drafts: this.drafts,
+      confirmations: this.confirmations,
+      showWindow: () => this.showWindow(),
+      newThemeId: () => `custom-${randomUUID()}`,
+    };
   }
 
   // ---------- third-party emotes (#50) ----------

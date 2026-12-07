@@ -10,6 +10,7 @@ declare global {
       setState(patch: Partial<AppState>): void;
       getState(): AppState;
       exportedPackages(): ChatTheme[];
+      mcpAnswers(): { id: string; approved: boolean; themeIds?: string[] }[];
     };
   }
 }

@@ -86,6 +86,19 @@ export interface Settings {
   pinSeconds: number;
   /** Third-party emote services to show (#50); all on by default. */
   emoteServices: EmoteServiceSettings;
+  /** MCP for local AI clients (#33): off by default; the token stays until regenerated. */
+  mcp: McpSettings;
+}
+
+export interface McpSettings {
+  enabled: boolean;
+  token: string;
+}
+
+export function normalizeMcpSettings(raw: unknown): McpSettings {
+  const source = raw && typeof raw === 'object' ? (raw as Partial<McpSettings>) : {};
+  const token = typeof source.token === 'string' && /^[0-9a-f]{64}$/.test(source.token) ? source.token : '';
+  return { enabled: source.enabled === true && token !== '', token };
 }
 
 const defaults = (): Settings => ({
@@ -119,6 +132,7 @@ const defaults = (): Settings => ({
   chatFilter: defaultChatFilter(),
   pinSeconds: 0,
   emoteServices: defaultEmoteServices(),
+  mcp: { enabled: false, token: '' },
 });
 
 /** Sharing settings from older versions or hand edits: a missing client id gets a new one. */
@@ -216,6 +230,7 @@ export class SettingsStore {
         chatFilter: upgradeChatFilter(raw),
         pinSeconds: normalizePinSeconds(raw.pinSeconds),
         emoteServices: normalizeEmoteServices(raw.emoteServices),
+        mcp: normalizeMcpSettings(raw.mcp),
         customThemes: Array.isArray(raw.customThemes) ? raw.customThemes : [],
         themeLibrary: normalizeLibrary(
           raw.themeLibrary,
